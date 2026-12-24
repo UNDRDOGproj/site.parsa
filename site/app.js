@@ -398,14 +398,14 @@
   }
 
   function setupLogoCard() {
-    const card = $('#skull-card'), scene = $('#hero-emblem');
-    if (!card || !scene || !gsap) return;
+    const card = $('#skull-card'), face = $('#skull-face'), scene = $('#hero-emblem');
+    if (!card || !face || !scene || !gsap) return;
     const media = gsap.matchMedia();
     media.add('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)', () => {
-      const rotateX = gsap.quickTo(card, 'rotationX', {duration:.55,ease:'power3.out'});
-      const rotateY = gsap.quickTo(card, 'rotationY', {duration:.55,ease:'power3.out'});
-      const shiftX = gsap.quickTo(card, 'x', {duration:.65,ease:'power3.out'});
-      const shiftY = gsap.quickTo(card, 'y', {duration:.65,ease:'power3.out'});
+      const rotateX = gsap.quickTo(face, 'rotationX', {duration:.55,ease:'power3.out'});
+      const rotateY = gsap.quickTo(face, 'rotationY', {duration:.55,ease:'power3.out'});
+      const shiftX = gsap.quickTo(face, 'x', {duration:.65,ease:'power3.out'});
+      const shiftY = gsap.quickTo(face, 'y', {duration:.65,ease:'power3.out'});
       const move = event => {
         if(world.open)return;
         const bounds = scene.getBoundingClientRect();
@@ -416,13 +416,14 @@
       const reset = () => {rotateX(0);rotateY(0);shiftX(0);shiftY(0);};
       scene.addEventListener('pointermove',move);
       scene.addEventListener('pointerleave',reset);
-      return () => {scene.removeEventListener('pointermove',move);scene.removeEventListener('pointerleave',reset);gsap.set(card,{clearProps:'transform'});};
+      return () => {scene.removeEventListener('pointermove',move);scene.removeEventListener('pointerleave',reset);gsap.set(face,{clearProps:'transform'});};
     });
     const world = $('#void-world');
     if (!world) return;
     const stage = $('#world-stage'), hero = $('#world-hero'), tilt = $('#world-tilt');
     const canvas = $('#world-space'), context = canvas.getContext('2d');
-    const infection=$('#world-infection'), ink=infection.getContext('2d');
+    const infection=$('#world-infection'), mycelium=$('#world-mycelium');
+    const fungus=new window.VoidInfection(infection,mycelium);
     const copy=$('.world-copy',world), worldHeader=$('.world-header',world);
     let entrance=null, entryCard=null, entryAnchor=null;
     const spread={progress:0};
@@ -433,11 +434,7 @@
       const ratio=Math.min(devicePixelRatio||1,1.5);
       canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
       context.setTransform(ratio,0,0,ratio,0,0);
-      // The takeover is drawn once per animation frame on a capped-resolution canvas.
-      const inkRatio=Math.min(devicePixelRatio||1,1);
-      infection.width=Math.round(width*inkRatio);infection.height=Math.round(height*inkRatio);
-      ink.setTransform(inkRatio,0,0,inkRatio,0,0);
-      if(world.dataset.entry)paintInfection();
+      fungus.resize(width,height);
       stars=Array.from({length:width<700?70:120},(_,i)=>({x:(Math.random()-.5)*width*2.4,y:(Math.random()-.5)*height*2.4,z:Math.random()*900,red:i%9===0}));
     }
     function draw(time) {
@@ -466,46 +463,14 @@
     function startWorld() {if(!frame){last=0;frame=requestAnimationFrame(draw);}}
     function stopWorld() {cancelAnimationFrame(frame);frame=0;last=0;}
     const arcade=new window.VoidShooter(world,{onLaunch:stopWorld,onIdle:startWorld});
-    function paintInfection() {
-      if(!entryAnchor)return;
-      const x=entryAnchor.x*width,y=entryAnchor.y*height,p=spread.progress;
-      const reach=Math.max(Math.hypot(x,y),Math.hypot(width-x,y),Math.hypot(x,height-y),Math.hypot(width-x,height-y));
-      const radius=reach*1.95*Math.pow(p,1.08);
-      ink.clearRect(0,0,width,height);
-      if(p<=0)return;
-      // Uneven lobes and branching feelers make a spreading organism, rather than a circular wipe.
-      const points=[];
-      for(let i=0;i<96;i++){
-        const a=i/96*Math.PI*2;
-        const noise=Math.sin(a*7+p*5)*.11+Math.sin(a*13-p*4)*.055+Math.cos(a*3+1.3)*.10;
-        const r=radius*(.86+noise);
-        points.push({x:x+Math.cos(a)*r,y:y+Math.sin(a)*r});
-      }
-      ink.fillStyle='#241032';ink.strokeStyle='#241032';ink.lineCap='round';
-      for(let i=0;i<19;i++){
-        const a=i/19*Math.PI*2+.16,wiggle=Math.sin(i*2.7+p*6),len=radius*(1.02+.13*Math.sin(i*3.1));
-        const tipX=x+Math.cos(a)*len,tipY=y+Math.sin(a)*len;
-        ink.lineWidth=Math.max(2,radius*(.035+.016*Math.sin(i*1.9)));
-        ink.beginPath();ink.moveTo(x+Math.cos(a)*radius*.48,y+Math.sin(a)*radius*.48);
-        ink.quadraticCurveTo(x+Math.cos(a+.13*wiggle)*len*.85,y+Math.sin(a+.13*wiggle)*len*.85,tipX,tipY);ink.stroke();
-        ink.beginPath();ink.arc(tipX,tipY,Math.max(1,radius*.025),0,Math.PI*2);ink.fill();
-      }
-      ink.beginPath();
-      const lastPoint=points.at(-1),first=points[0];ink.moveTo((lastPoint.x+first.x)/2,(lastPoint.y+first.y)/2);
-      points.forEach((point,i)=>{const next=points[(i+1)%points.length];ink.quadraticCurveTo(point.x,point.y,(point.x+next.x)/2,(point.y+next.y)/2);});
-      ink.closePath();ink.fill();
-      // A restrained plum sheen sits inside the advancing edge.
-      const glow=ink.createRadialGradient(x,y,0,x,y,Math.max(1,radius*.72));
-      glow.addColorStop(0,'#40184a88');glow.addColorStop(1,'#40184a00');
-      ink.fillStyle=glow;ink.fill();
-    }
+    function paintInfection() {fungus.paint(spread.progress);}
     function resetEntrance() {
       entrance?.kill();entrance=null;entryCard?.remove();entryCard=null;entryAnchor=null;
       delete world.dataset.entry;world.classList.remove('is-entering');world.removeAttribute('aria-busy');
       stage.inert=copy.inert=worldHeader.inert=false;
       gsap.set(card,{clearProps:'visibility'});
-      gsap.set([stage,copy,worldHeader,infection],{clearProps:'opacity,visibility,transform'});
-      ink.clearRect(0,0,width,height);
+      gsap.set([stage,copy,worldHeader,infection,mycelium],{clearProps:'opacity,visibility,transform'});
+      fungus.clear();
     }
     function enterWorld() {
       if(world.open)return;
@@ -524,33 +489,38 @@
       entryAnchor={x:(origin.left+origin.width*.5)/width,y:(origin.top+origin.height*.68)/height};
       spread.progress=0;paintInfection();
       entryCard=document.createElement('div');entryCard.className='world-entry-card';entryCard.setAttribute('aria-hidden','true');entryCard.inert=true;
-      const replica=card.cloneNode(true);replica.removeAttribute('id');replica.removeAttribute('aria-label');replica.removeAttribute('data-liquid-glass');replica.tabIndex=-1;
+      const replica=face.cloneNode(true);replica.removeAttribute('id');replica.removeAttribute('aria-label');replica.removeAttribute('data-liquid-glass');replica.tabIndex=-1;
       replica.style.cssText='width:100%;height:100%;aspect-ratio:auto;transform:none;--liquid-filter:none';
       entryCard.appendChild(replica);world.appendChild(entryCard);
       const sourceWidth=card.offsetWidth,sourceHeight=card.offsetHeight;
-      const orbitMatrix=new DOMMatrix(getComputedStyle(card.parentElement).transform);
-      const sourceAngle=Math.atan2(orbitMatrix.b,orbitMatrix.a)*180/Math.PI;
+      let sourceAngle=-6;
+      try{const orbitMatrix=new DOMMatrix(getComputedStyle(card.parentElement).transform);sourceAngle=Math.atan2(orbitMatrix.b,orbitMatrix.a)*180/Math.PI;}catch{}
       gsap.set(entryCard,{left:origin.left+(origin.width-sourceWidth)/2,top:origin.top+(origin.height-sourceHeight)/2,width:sourceWidth,height:sourceHeight,rotationZ:sourceAngle});
+      const cardCoating=document.createElement('canvas');cardCoating.className='world-entry-fungus';cardCoating.width=Math.ceil(sourceWidth*1.16);cardCoating.height=Math.ceil(sourceHeight*1.16);entryCard.appendChild(cardCoating);
+      const components=$$('.site-header,.site-header .nav-link,.site-header .language-switch,.hero-kicker,.home-name .line-inner,.hero-description,.hero-actions .button,.hero-details').map(el=>{
+        if(el.matches('.hero-kicker,.home-name .line-inner,.hero-description,.hero-details')){const range=document.createRange();range.selectNodeContents(el);return range.getBoundingClientRect();}
+        return el.getBoundingClientRect();
+      }).filter(r=>r.width>4&&r.height>4&&r.bottom>0&&r.top<height).map(r=>({x:r.left,y:r.top,w:r.width,h:r.height}));
+      fungus.prepare(width,height,entryAnchor,components,cardCoating);
       gsap.set(card,{visibility:'hidden'});
       const destination=()=>$('#world-pulse').getBoundingClientRect();
       entrance=gsap.timeline({onComplete:()=>{
         resetEntrance();gsap.set(canvas,{clearProps:'opacity,visibility'});startWorld();$('#world-close').focus({preventScroll:true});
       }});
-      entrance.to(spread,{progress:1,duration:2.9,ease:'power1.inOut',onUpdate:paintInfection},0)
-        .to(replica,{backgroundColor:'#2b1938',color:'#f4f1eb',duration:1.1},.4)
-        .to($('img',replica),{filter:'invert(1)',duration:1.1},.4)
-        .call(()=>{world.dataset.entry='centering';},[],2.95)
-        .to(entryCard,{left:()=>width/2-destination().width/2,top:()=>height/2-destination().height/2,width:()=>destination().width,height:()=>destination().height,rotationZ:0,duration:1.1,ease:'power3.inOut'},2.95)
-        .to(replica,{padding:()=>getComputedStyle($('#world-pulse')).padding,duration:1.1,ease:'power3.inOut'},2.95)
-        .to($$('.skull-card-corner,.skull-card-signature',replica),{autoAlpha:0,duration:.4},3.6)
-        .to(entryCard,{left:()=>destination().left,top:()=>destination().top,duration:.35,ease:'power2.inOut'},4.15)
-        .call(()=>{world.dataset.entry='revealing';world.classList.remove('is-entering');startWorld();},[],4.5)
-        .to(stage,{autoAlpha:1,duration:.25},4.5)
-        .to(entryCard,{autoAlpha:0,duration:.25},4.5)
-        .to(infection,{autoAlpha:0,duration:.7},4.5)
-        .to(canvas,{autoAlpha:1,duration:.7},4.65)
-        .fromTo(copy,{y:18,autoAlpha:0},{y:0,autoAlpha:1,duration:.65,ease:'power3.out'},4.8)
-        .to(worldHeader,{autoAlpha:1,duration:.5},4.8);
+      entrance.to(spread,{progress:1,duration:9,ease:'none',onUpdate:paintInfection},0)
+        .to(replica,{backgroundColor:'#100914',color:'#a894ad',duration:2.4},1.6)
+        .to($('img',replica),{filter:'grayscale(1) brightness(.45)',duration:2.4},1.6)
+        .to(replica,{autoAlpha:0,duration:.8},5.7)
+        .call(()=>{world.dataset.entry='centering';},[],9.2)
+        .to(entryCard,{left:()=>width/2-destination().width/2,top:()=>height/2-destination().height/2,width:()=>destination().width,height:()=>destination().height,rotationZ:0,duration:1.4,ease:'power3.inOut'},9.2)
+        .to(entryCard,{left:()=>destination().left,top:()=>destination().top,duration:.35,ease:'power2.inOut'},10.8)
+        .call(()=>{world.dataset.entry='revealing';world.classList.remove('is-entering');startWorld();},[],11.2)
+        .to(stage,{autoAlpha:1,duration:1},11.2)
+        .to(entryCard,{autoAlpha:0,duration:1},11.2)
+        .to([infection,mycelium],{autoAlpha:0,duration:1},11.2)
+        .to(canvas,{autoAlpha:1,duration:.9},11.4)
+        .fromTo(copy,{y:18,autoAlpha:0},{y:0,autoAlpha:1,duration:.8,ease:'power3.out'},12)
+        .to(worldHeader,{autoAlpha:1,duration:.6},12);
     }
     let cardPress=null;
     card.addEventListener('pointerdown',event=>{if(event.isPrimary&&event.button===0)cardPress={id:event.pointerId,x:event.clientX,y:event.clientY};});
