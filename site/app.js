@@ -424,7 +424,7 @@
     const canvas = $('#world-space'), context = canvas.getContext('2d');
     const infection=$('#world-infection'), mycelium=$('#world-mycelium');
     const fungus=new window.VoidInfection(infection,mycelium);
-    const copy=$('.world-copy',world), worldHeader=$('.world-header',world);
+    const copy=$('.world-copy',world), worldHeader=$('.world-header',world), blood=$('.world-blood-mark',world);
     let entrance=null, entryCard=null, entryAnchor=null;
     const spread={progress:0};
     let frame=0, last=0, elapsed=0, width=0, height=0, stars=[], sparks=[], waves=[], pointer=null, blockPulseUntil=0, energy=0;
@@ -442,7 +442,7 @@
       if(!world.open||document.hidden)return;
       const dt=last?Math.min((time-last)/1000,.05):0;last=time;elapsed+=dt;
       context.clearRect(0,0,width,height);
-      for(const star of stars){
+      for(const star of world.classList.contains('has-infection')?[]:stars){
         if(!reduceMotion()){star.z-=dt*(48+energy*650);if(star.z<0)star.z+=900;}
         const scale=550/(550+star.z),x=width/2+star.x*scale+angleY*scale*2,y=height*.43+star.y*scale-angleX*scale*2;
         context.globalAlpha=.22+(1-star.z/900)*.55;context.fillStyle=star.red?'#ef5368':'#f5f1ea';
@@ -464,13 +464,14 @@
     function stopWorld() {cancelAnimationFrame(frame);frame=0;last=0;}
     const arcade=new window.VoidShooter(world,{onLaunch:stopWorld,onIdle:startWorld});
     function paintInfection() {fungus.paint(spread.progress);}
-    function resetEntrance() {
+    function resetEntrance(keepSurface=false) {
       entrance?.kill();entrance=null;entryCard?.remove();entryCard=null;entryAnchor=null;
       delete world.dataset.entry;world.classList.remove('is-entering');world.removeAttribute('aria-busy');
       stage.inert=copy.inert=worldHeader.inert=false;
       gsap.set(card,{clearProps:'visibility'});
-      gsap.set([stage,copy,worldHeader,infection,mycelium],{clearProps:'opacity,visibility,transform'});
-      fungus.clear();
+      gsap.set([stage,copy,worldHeader,infection,mycelium,blood],{clearProps:'opacity,visibility,transform,filter'});
+      if(keepSurface){fungus.settle();world.classList.add('has-infection');}
+      else{fungus.clear();world.classList.remove('has-infection');}
     }
     function enterWorld() {
       if(world.open)return;
@@ -482,7 +483,7 @@
       world.showModal();syncScrolling();resize();
       targetX=targetY=angleX=angleY=elapsed=energy=0;sparks=[];waves=[];
       tilt.style.transform='none';
-      if(!animated){startWorld();$('#world-close').focus({preventScroll:true});return;}
+      if(!animated){fungus.prepare(width,height,{x:.5,y:.5},[],null);fungus.settle();world.classList.add('has-infection');startWorld();$('#world-close').focus({preventScroll:true});return;}
       stopWorld();stage.inert=copy.inert=worldHeader.inert=true;
       gsap.set([stage,copy,worldHeader,canvas],{autoAlpha:0});
       world.tabIndex=-1;world.focus({preventScroll:true});
@@ -502,25 +503,23 @@
         return el.getBoundingClientRect();
       }).filter(r=>r.width>4&&r.height>4&&r.bottom>0&&r.top<height).map(r=>({x:r.left,y:r.top,w:r.width,h:r.height}));
       fungus.prepare(width,height,entryAnchor,components,cardCoating);
+      world.classList.add('has-infection');
       gsap.set(card,{visibility:'hidden'});
-      const destination=()=>$('#world-pulse').getBoundingClientRect();
       entrance=gsap.timeline({onComplete:()=>{
-        resetEntrance();gsap.set(canvas,{clearProps:'opacity,visibility'});startWorld();$('#world-close').focus({preventScroll:true});
+        resetEntrance(true);gsap.set(canvas,{clearProps:'opacity,visibility'});startWorld();$('#world-close').focus({preventScroll:true});
       }});
       entrance.to(spread,{progress:1,duration:9,ease:'none',onUpdate:paintInfection},0)
         .to(replica,{backgroundColor:'#100914',color:'#a894ad',duration:2.4},1.6)
         .to($('img',replica),{filter:'grayscale(1) brightness(.45)',duration:2.4},1.6)
         .to(replica,{autoAlpha:0,duration:.8},5.7)
-        .call(()=>{world.dataset.entry='centering';},[],9.2)
-        .to(entryCard,{left:()=>width/2-destination().width/2,top:()=>height/2-destination().height/2,width:()=>destination().width,height:()=>destination().height,rotationZ:0,duration:1.4,ease:'power3.inOut'},9.2)
-        .to(entryCard,{left:()=>destination().left,top:()=>destination().top,duration:.35,ease:'power2.inOut'},10.8)
-        .call(()=>{world.dataset.entry='revealing';world.classList.remove('is-entering');startWorld();},[],11.2)
-        .to(stage,{autoAlpha:1,duration:1},11.2)
-        .to(entryCard,{autoAlpha:0,duration:1},11.2)
-        .to([infection,mycelium],{autoAlpha:0,duration:1},11.2)
-        .to(canvas,{autoAlpha:1,duration:.9},11.4)
-        .fromTo(copy,{y:18,autoAlpha:0},{y:0,autoAlpha:1,duration:.8,ease:'power3.out'},12)
-        .to(worldHeader,{autoAlpha:1,duration:.6},12);
+        .to(entryCard,{autoAlpha:0,duration:.8},7.8)
+        .call(()=>{world.dataset.entry='revealing';world.classList.remove('is-entering');startWorld();},[],9.35)
+        .to(stage,{autoAlpha:1,duration:.15},9.4)
+        .fromTo(blood,{autoAlpha:0,scale:.86,filter:'blur(9px) brightness(.12)'},{autoAlpha:1,scale:1,filter:'blur(0px) brightness(1)',duration:2.2,ease:'power2.inOut',clearProps:'filter,transform'},9.5)
+        .to(mycelium,{autoAlpha:0,duration:.5},9.1)
+        .to(canvas,{autoAlpha:1,duration:.8},10.8)
+        .fromTo(copy,{y:14,autoAlpha:0},{y:0,autoAlpha:1,duration:.8,ease:'power3.out'},11.5)
+        .to(worldHeader,{autoAlpha:1,duration:.6},11.5);
     }
     let cardPress=null;
     card.addEventListener('pointerdown',event=>{if(event.isPrimary&&event.button===0)cardPress={id:event.pointerId,x:event.clientX,y:event.clientY};});
@@ -566,7 +565,7 @@
     world.addEventListener('close',stopWorld);
     motionPreference.addEventListener('change',()=>{
       if(!world.open||world.dataset.arcade)return;
-      if(world.dataset.entry&&reduceMotion()){resetEntrance();gsap.set(canvas,{clearProps:'opacity,visibility'});$('#world-close').focus({preventScroll:true});}
+      if(world.dataset.entry&&reduceMotion()){resetEntrance(true);gsap.set(canvas,{clearProps:'opacity,visibility'});$('#world-close').focus({preventScroll:true});}
       if(!world.dataset.entry)startWorld();
     });
   }

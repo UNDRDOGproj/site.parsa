@@ -210,38 +210,94 @@ window.VoidShooter=class VoidShooter {
   }
 };
 
-// A material-backed mycelium takeover. Geometry follows the live page's components.
+// Entirely procedural mycelium: noise, flowing fibres, spores and live growth paths.
 window.VoidInfection=class VoidInfection {
   constructor(back,front) {
     this.back=back;this.front=front;this.b=back.getContext('2d');this.f=front.getContext('2d');
-    this.skin=document.createElement('canvas');this.mask=document.createElement('canvas');this.uiMask=document.createElement('canvas');
-    this.image=new Image();this.image.decoding='async';this.image.onload=()=>{this.bake();if(this.active)this.paint(this.progress,true);};
-    this.image.src='/assets/void-ui/fungal-material.jpg';this.paths=[];this.progress=0;this.active=false;
+    this.skin=document.createElement('canvas');this.mask=document.createElement('canvas');
+    this.paths=[];this.progress=0;this.active=false;this.settled=false;
+    if('requestIdleCallback' in window)requestIdleCallback(()=>{if(!this.w)this.resize(innerWidth,innerHeight);},{timeout:2000});
   }
   clamp(n){return Math.max(0,Math.min(1,n));}
   random(){this.seed=(this.seed*1664525+1013904223)>>>0;return this.seed/4294967296;}
   resize(w,h) {
-    if(this.w&&this.active){const sx=w/this.w,sy=h/this.h;for(const path of this.paths)for(const pt of path.points){pt.x*=sx;pt.y*=sy;}for(const c of this.components){c.x*=sx;c.y*=sy;c.w*=sx;c.h*=sy;c.contact.x*=sx;c.contact.y*=sy;}this.x*=sx;this.y*=sy;}
+    if(this.w===w&&this.h===h&&this.skin.width)return;
+    if(this.w&&this.active){const sx=w/this.w,sy=h/this.h;for(const path of this.paths)for(const pt of path.points){pt.x*=sx;pt.y*=sy;}for(const c of this.components){c.x*=sx;c.y*=sy;c.w*=sx;c.h*=sy;c.contact.x*=sx;c.contact.y*=sy;}if(this.network){for(const pt of this.network.points){pt.x*=sx;pt.y*=sy;}for(const edge of this.network.edges){edge.c.x*=sx;edge.c.y*=sy;}this.network.step*=(sx+sy)/2;}this.x*=sx;this.y*=sy;}
     this.w=w;this.h=h;
     if(this.active)this.reach=Math.max(Math.hypot(this.x,this.y),Math.hypot(w-this.x,this.y),Math.hypot(this.x,h-this.y),Math.hypot(w-this.x,h-this.y));
-    for(const canvas of [this.back,this.front,this.skin,this.mask,this.uiMask]){canvas.width=Math.ceil(w);canvas.height=Math.ceil(h);}
+    for(const canvas of [this.back,this.front,this.skin,this.mask]){canvas.width=Math.ceil(w);canvas.height=Math.ceil(h);}
     this.bake();
     if(this.active)this.paint(this.progress,true);
+    else if(this.settled)this.b.drawImage(this.skin,0,0);
   }
+  hash(x,y){let n=Math.imul(x,374761393)^Math.imul(y,668265263)^1697;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;}
+  noise(x,y){const ix=Math.floor(x),iy=Math.floor(y);let u=x-ix,v=y-iy;u=u*u*(3-2*u);v=v*v*(3-2*v);const a=this.hash(ix,iy),b=this.hash(ix+1,iy),c=this.hash(ix,iy+1),d=this.hash(ix+1,iy+1);return a+(b-a)*u+(c-a)*v*(1-u)+(d-b)*v*u;}
   bake() {
     if(!this.w)return;
-    const c=this.skin.getContext('2d');c.fillStyle='#08050b';c.fillRect(0,0,this.w,this.h);
-    if(this.image.complete&&this.image.naturalWidth){
-      const tile=document.createElement('canvas');tile.width=tile.height=720;
-      tile.getContext('2d').drawImage(this.image,0,0,720,720);
-      c.globalAlpha=.84;c.fillStyle=c.createPattern(tile,'repeat');c.fillRect(0,0,this.w,this.h);c.globalAlpha=1;
-      c.fillStyle='#03020744';c.fillRect(0,0,this.w,this.h);
-    }else{
-      // Fine grain keeps an organic surface if the material image is still decoding.
-      let n=17;for(let i=0;i<this.w*this.h/22;i++){n=(n*16807)%2147483647;c.fillStyle=i%3?'#1b112122':'#62506818';c.fillRect(n%this.w,(n/this.w|0)%this.h,1,1);}
+    const c=this.skin.getContext('2d'),field=document.createElement('canvas');
+    const ratio=Math.min(1,680/Math.max(this.w,this.h));field.width=Math.ceil(this.w*ratio);field.height=Math.ceil(this.h*ratio);
+    const f=field.getContext('2d'),pixels=f.createImageData(field.width,field.height);
+    // Domain-warped ridges form a continuous skin; there are no image assets or tiles.
+    for(let y=0;y<field.height;y++)for(let x=0;x<field.width;x++){
+      const wx=x/ratio,wy=y/ratio,coarse=this.noise(wx*.009,wy*.009);
+      const nx=wx*.035+this.noise(wx*.006+71,wy*.006)*4,ny=wy*.035+this.noise(wx*.006-23,wy*.006+16)*4;
+      const ridge=Math.pow(Math.max(0,1-Math.abs(this.noise(nx,ny)-.49)*19),3);
+      const fine=this.noise(wx*.19,wy*.19),shade=2+coarse*4+ridge*10+fine*2;
+      const i=(y*field.width+x)*4;pixels.data[i]=5+shade;pixels.data[i+1]=3+shade*.51;pixels.data[i+2]=8+shade*1.3;pixels.data[i+3]=255;
+    }
+    f.putImageData(pixels,0,0);c.drawImage(field,0,0,this.w,this.h);
+    let seed=2137;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    // Flow-field fibres curl, bifurcate and knot at several physical scales.
+    const count=Math.min(2200,Math.ceil(this.w*this.h/650));c.lineCap='round';
+    for(let i=0;i<count;i++){
+      let x=rand()*this.w,y=rand()*this.h,angle=rand()*Math.PI*2;const step=1.1+rand()*2.2;
+      c.beginPath();c.moveTo(x,y);
+      for(let j=0;j<20;j++){angle+=(this.noise(x*.018+31,y*.018)-.5)*.8;x+=Math.cos(angle)*step;y+=Math.sin(angle)*step;c.lineTo(x,y);}
+      c.lineWidth=.25+rand()*.65;c.strokeStyle=i%7?'#46324e38':'#76577b55';c.stroke();
+      if(i%11===0){const r=.7+rand()*2.7,g=c.createRadialGradient(x-r*.3,y-r*.4,.1,x,y,r);g.addColorStop(0,'#70547199');g.addColorStop(.24,'#2b1539');g.addColorStop(1,'#08050b');c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();}
     }
   }
   path(points,start,end,width=1) {this.paths.push({points,start,end,width});}
+  makeNetwork(w,h,origin,step) {
+    const cols=Math.ceil(w/step),rows=Math.ceil(h/step),count=cols*rows;
+    const points=Array.from({length:count},(_,i)=>({x:(i%cols+.5+(this.hash(i,19)-.5)*.5)*w/cols,y:(Math.floor(i/cols)+.5+(this.hash(i,71)-.5)*.5)*h/rows}));
+    const distance=new Float64Array(count).fill(Infinity),parent=new Int32Array(count).fill(-1),heap=[];
+    const push=(id,d)=>{let i=heap.length;heap.push({id,d});while(i){const p=(i-1)>>1;if(heap[p].d<=d)break;heap[i]=heap[p];i=p;}heap[i]={id,d};};
+    const pop=()=>{const first=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let child=i*2+1;if(child+1<heap.length&&heap[child+1].d<heap[child].d)child++;if(heap[child].d>=last.d)break;heap[i]=heap[child];i=child;}heap[i]=last;}return first;};
+    const start=Math.min(rows-1,Math.max(0,Math.floor(origin.y/h*rows)))*cols+Math.min(cols-1,Math.max(0,Math.floor(origin.x/w*cols)));
+    distance[start]=0;push(start,0);
+    while(heap.length){
+      const current=pop();if(current.d!==distance[current.id])continue;
+      const col=current.id%cols,row=Math.floor(current.id/cols);
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+        if((!dx&&!dy)||col+dx<0||col+dx>=cols||row+dy<0||row+dy>=rows)continue;
+        const next=(row+dy)*cols+col+dx,a=points[current.id],b=points[next];
+        const d=current.d+Math.hypot(b.x-a.x,b.y-a.y)*(.7+this.hash(current.id,next)*.8);
+        if(d<distance[next]){distance[next]=d;parent[next]=current.id;push(next,d);}
+      }
+    }
+    let maximum=1;for(const d of distance)maximum=Math.max(maximum,d);
+    const edges=[];
+    for(let i=0;i<count;i++){
+      const a=parent[i]<0?origin:points[parent[i]],b=points[i],bend=(this.hash(i,153)-.5)*.45;
+      edges.push({a,b,c:{x:(a.x+b.x)/2-(b.y-a.y)*bend,y:(a.y+b.y)/2+(b.x-a.x)*bend},start:parent[i]<0?0:distance[parent[i]]/maximum*.72+.035,end:distance[i]/maximum*.72+.035});
+    }
+    points.push(origin);return {points,edges,step:Math.max(w/cols,h/rows)};
+  }
+  growNetwork(c,network,p) {
+    c.strokeStyle='white';c.lineJoin='round';c.lineCap='round';
+    // Connected root corridors lengthen first, then thicken. No radial wipes or isolated discs.
+    for(let bucket=0;bucket<10;bucket++){
+      c.beginPath();let visible=false;
+      for(const edge of network.edges){
+        const t=this.clamp((p-edge.start)/(edge.end-edge.start));if(!t)continue;
+        const maturity=this.clamp((p-edge.end)/.23),band=Math.min(9,Math.floor(maturity*10));if(band!==bucket)continue;
+        const x=(1-t)*(1-t)*edge.a.x+2*(1-t)*t*edge.c.x+t*t*edge.b.x,y=(1-t)*(1-t)*edge.a.y+2*(1-t)*t*edge.c.y+t*t*edge.b.y;
+        c.moveTo(edge.a.x,edge.a.y);c.quadraticCurveTo(edge.a.x+(edge.c.x-edge.a.x)*t,edge.a.y+(edge.c.y-edge.a.y)*t,x,y);visible=true;
+      }
+      if(visible){c.lineWidth=.65+network.step*2.7*Math.pow((bucket+.5)/10,1.35);c.stroke();}
+    }
+  }
   root(from,to,start,end,width=2) {
     const dx=to.x-from.x,dy=to.y-from.y,len=Math.hypot(dx,dy),steps=Math.max(5,Math.min(24,Math.ceil(len/28))),points=[];
     for(let i=0;i<=steps;i++){const t=i/steps,jitter=(this.random()-.5)*Math.min(30,len*.1)*Math.sin(t*Math.PI);points.push({x:from.x+dx*t-dy/(len||1)*jitter,y:from.y+dy*t+dx/(len||1)*jitter});}
@@ -271,7 +327,7 @@ window.VoidInfection=class VoidInfection {
     }
   }
   prepare(w,h,anchor,rectangles,cardCanvas) {
-    this.active=false;this.resize(w,h);this.seed=1697;this.progress=0;this.lastPaint=0;this.paths=[];
+    this.active=false;this.settled=false;this.resize(w,h);this.seed=1697;this.progress=0;this.lastPaint=0;this.paths=[];
     this.x=anchor.x*w;this.y=anchor.y*h;this.cardCanvas=cardCanvas;
     this.reach=Math.max(Math.hypot(this.x,this.y),Math.hypot(w-this.x,this.y),Math.hypot(this.x,h-this.y),Math.hypot(w-this.x,h-this.y));
     const origin={x:this.x,y:this.y};
@@ -280,18 +336,13 @@ window.VoidInfection=class VoidInfection {
       const arrival=.1+Math.hypot(contact.x-this.x,contact.y-this.y)/this.reach*.39;
       return {...rect,contact,arrival};
     });
+    this.network=this.makeNetwork(w,h,{x:this.x,y:this.y},w<700?21:30);
+    if(cardCanvas){this.cardMask=document.createElement('canvas');this.cardMask.width=cardCanvas.width;this.cardMask.height=cardCanvas.height;this.cardNetwork=this.makeNetwork(cardCanvas.width,cardCanvas.height,{x:cardCanvas.width*.5,y:cardCanvas.height*.8},15);}
     for(const c of this.components){this.root(origin,c.contact,.015,c.arrival,2.2);this.outline(c);}
     const spokes=w<700?18:32;
     for(let i=0;i<spokes;i++){const a=i/spokes*Math.PI*2,length=this.reach*(.8+this.random()*.55);this.root(origin,{x:this.x+Math.cos(a)*length,y:this.y+Math.sin(a)*length},.025,.69+this.random()*.2,1.1+this.random()*1.7);}
     this.paths=this.paths.slice(0,w<700?540:1100);
     this.active=true;this.paint(0,true);
-  }
-  disk(c,x,y,r,p) {
-    if(r<=0)return;
-    const points=[];
-    for(let i=0;i<80;i++){const a=i/80*Math.PI*2,noise=Math.sin(a*7+p*2)*.08+Math.sin(a*19)*.035+Math.cos(a*3+1.3)*.07;const length=r*(.86+noise);points.push({x:x+Math.cos(a)*length,y:y+Math.sin(a)*length});}
-    const last=points.at(-1),first=points[0];c.beginPath();c.moveTo((last.x+first.x)/2,(last.y+first.y)/2);
-    points.forEach((pt,i)=>{const next=points[(i+1)%points.length];c.quadraticCurveTo(pt.x,pt.y,(pt.x+next.x)/2,(pt.y+next.y)/2);});c.closePath();c.fill();
   }
   material(context,mask) {
     context.globalCompositeOperation='source-over';context.clearRect(0,0,this.w,this.h);context.drawImage(this.skin,0,0);
@@ -317,37 +368,23 @@ window.VoidInfection=class VoidInfection {
     // The effect is deliberately slow: 30fps is sufficient and kinder to phones.
     const now=performance.now();if(!force&&p<1&&now-this.lastPaint<30)return;this.lastPaint=now;
     const mask=this.mask.getContext('2d');mask.clearRect(0,0,this.w,this.h);mask.fillStyle='white';
-    const mass=this.clamp((p-.27)/.73);
-    this.disk(mask,this.x,this.y,this.reach*1.9*Math.pow(mass,1.2),p);
+    this.growNetwork(mask,this.network,p);
+    if(p===1)mask.fillRect(0,0,this.w,this.h);
     this.material(this.b,this.mask);
-    const ui=this.uiMask.getContext('2d');ui.clearRect(0,0,this.w,this.h);ui.fillStyle='white';
-    for(const c of this.components){
-      const age=this.clamp((p-c.arrival-.015)/.32);if(!age)continue;
-      ui.save();ui.beginPath();ui.roundRect(c.x-3,c.y-3,c.w+6,c.h+6,Math.min(18,c.h*.38));ui.clip();
-      this.disk(ui,c.contact.x,c.contact.y,Math.hypot(c.w,c.h)*1.5*age,p);ui.restore();
-    }
-    this.material(this.f,this.uiMask);this.filaments(this.f,p);this.paintCard(p);
+    this.f.clearRect(0,0,this.w,this.h);
+    this.f.globalAlpha=1-this.clamp((p-.72)/.25);this.filaments(this.f,p);this.f.globalAlpha=1;
+    if(p>=.97)this.f.clearRect(0,0,this.w,this.h);
+    this.paintCard(p);
   }
   paintCard(p) {
     const canvas=this.cardCanvas;if(!canvas)return;
-    const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,x=w*.5,y=h*.78;
+    const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
     c.clearRect(0,0,w,h);
-    const coating=this.clamp((p-.12)/.5);
-    // This canvas is attached to the moving card, so the infection travels with it.
-    if(coating){
-      c.save();c.fillStyle='white';this.disk(c,x,y,Math.hypot(w,h)*1.45*coating,p);
-      c.globalCompositeOperation='source-in';c.drawImage(this.skin,0,0,this.w,this.h,0,0,w,h);c.restore();
-    }
-    c.lineCap='round';
-    for(let i=0;i<23;i++){
-      const angle=i/23*Math.PI*2,age=this.clamp((p-.02-i%4*.025)/(.23+i%5*.03));if(!age)continue;
-      const tx=x+Math.cos(angle)*w*.65*age,ty=y+Math.sin(angle)*h*.9*age;
-      c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+(tx-x)*.35+Math.sin(i*3)*12,y+(ty-y)*.7,tx,ty);
-      c.strokeStyle='#08050bec';c.lineWidth=2.8;c.stroke();c.strokeStyle='#4b3359bb';c.lineWidth=.65;c.stroke();
-      c.fillStyle='#24122d';c.beginPath();c.arc(tx,ty,1.5,0,Math.PI*2);c.fill();
-    }
+    const mask=this.cardMask.getContext('2d');mask.clearRect(0,0,w,h);this.growNetwork(mask,this.cardNetwork,this.clamp(p*1.35));
+    c.drawImage(this.skin,0,0,this.w,this.h,0,0,w,h);c.globalCompositeOperation='destination-in';c.drawImage(this.cardMask,0,0);c.globalCompositeOperation='source-over';
   }
-  clear() {this.active=false;this.b.clearRect(0,0,this.w||1,this.h||1);this.f.clearRect(0,0,this.w||1,this.h||1);this.paths=[];this.components=[];this.cardCanvas=null;}
+  settle(){this.paint(1,true);this.active=false;this.settled=true;this.f.clearRect(0,0,this.w,this.h);this.paths=[];this.components=[];this.cardCanvas=null;this.network=null;this.cardNetwork=null;}
+  clear() {this.active=false;this.settled=false;this.b.clearRect(0,0,this.w||1,this.h||1);this.f.clearRect(0,0,this.w||1,this.h||1);this.paths=[];this.components=[];this.cardCanvas=null;}
 };
 
 })();
@@ -777,7 +814,7 @@ window.VoidInfection=class VoidInfection {
     const canvas = $('#world-space'), context = canvas.getContext('2d');
     const infection=$('#world-infection'), mycelium=$('#world-mycelium');
     const fungus=new window.VoidInfection(infection,mycelium);
-    const copy=$('.world-copy',world), worldHeader=$('.world-header',world);
+    const copy=$('.world-copy',world), worldHeader=$('.world-header',world), blood=$('.world-blood-mark',world);
     let entrance=null, entryCard=null, entryAnchor=null;
     const spread={progress:0};
     let frame=0, last=0, elapsed=0, width=0, height=0, stars=[], sparks=[], waves=[], pointer=null, blockPulseUntil=0, energy=0;
@@ -795,7 +832,7 @@ window.VoidInfection=class VoidInfection {
       if(!world.open||document.hidden)return;
       const dt=last?Math.min((time-last)/1000,.05):0;last=time;elapsed+=dt;
       context.clearRect(0,0,width,height);
-      for(const star of stars){
+      for(const star of world.classList.contains('has-infection')?[]:stars){
         if(!reduceMotion()){star.z-=dt*(48+energy*650);if(star.z<0)star.z+=900;}
         const scale=550/(550+star.z),x=width/2+star.x*scale+angleY*scale*2,y=height*.43+star.y*scale-angleX*scale*2;
         context.globalAlpha=.22+(1-star.z/900)*.55;context.fillStyle=star.red?'#ef5368':'#f5f1ea';
@@ -817,13 +854,14 @@ window.VoidInfection=class VoidInfection {
     function stopWorld() {cancelAnimationFrame(frame);frame=0;last=0;}
     const arcade=new window.VoidShooter(world,{onLaunch:stopWorld,onIdle:startWorld});
     function paintInfection() {fungus.paint(spread.progress);}
-    function resetEntrance() {
+    function resetEntrance(keepSurface=false) {
       entrance?.kill();entrance=null;entryCard?.remove();entryCard=null;entryAnchor=null;
       delete world.dataset.entry;world.classList.remove('is-entering');world.removeAttribute('aria-busy');
       stage.inert=copy.inert=worldHeader.inert=false;
       gsap.set(card,{clearProps:'visibility'});
-      gsap.set([stage,copy,worldHeader,infection,mycelium],{clearProps:'opacity,visibility,transform'});
-      fungus.clear();
+      gsap.set([stage,copy,worldHeader,infection,mycelium,blood],{clearProps:'opacity,visibility,transform,filter'});
+      if(keepSurface){fungus.settle();world.classList.add('has-infection');}
+      else{fungus.clear();world.classList.remove('has-infection');}
     }
     function enterWorld() {
       if(world.open)return;
@@ -835,7 +873,7 @@ window.VoidInfection=class VoidInfection {
       world.showModal();syncScrolling();resize();
       targetX=targetY=angleX=angleY=elapsed=energy=0;sparks=[];waves=[];
       tilt.style.transform='none';
-      if(!animated){startWorld();$('#world-close').focus({preventScroll:true});return;}
+      if(!animated){fungus.prepare(width,height,{x:.5,y:.5},[],null);fungus.settle();world.classList.add('has-infection');startWorld();$('#world-close').focus({preventScroll:true});return;}
       stopWorld();stage.inert=copy.inert=worldHeader.inert=true;
       gsap.set([stage,copy,worldHeader,canvas],{autoAlpha:0});
       world.tabIndex=-1;world.focus({preventScroll:true});
@@ -855,25 +893,23 @@ window.VoidInfection=class VoidInfection {
         return el.getBoundingClientRect();
       }).filter(r=>r.width>4&&r.height>4&&r.bottom>0&&r.top<height).map(r=>({x:r.left,y:r.top,w:r.width,h:r.height}));
       fungus.prepare(width,height,entryAnchor,components,cardCoating);
+      world.classList.add('has-infection');
       gsap.set(card,{visibility:'hidden'});
-      const destination=()=>$('#world-pulse').getBoundingClientRect();
       entrance=gsap.timeline({onComplete:()=>{
-        resetEntrance();gsap.set(canvas,{clearProps:'opacity,visibility'});startWorld();$('#world-close').focus({preventScroll:true});
+        resetEntrance(true);gsap.set(canvas,{clearProps:'opacity,visibility'});startWorld();$('#world-close').focus({preventScroll:true});
       }});
       entrance.to(spread,{progress:1,duration:9,ease:'none',onUpdate:paintInfection},0)
         .to(replica,{backgroundColor:'#100914',color:'#a894ad',duration:2.4},1.6)
         .to($('img',replica),{filter:'grayscale(1) brightness(.45)',duration:2.4},1.6)
         .to(replica,{autoAlpha:0,duration:.8},5.7)
-        .call(()=>{world.dataset.entry='centering';},[],9.2)
-        .to(entryCard,{left:()=>width/2-destination().width/2,top:()=>height/2-destination().height/2,width:()=>destination().width,height:()=>destination().height,rotationZ:0,duration:1.4,ease:'power3.inOut'},9.2)
-        .to(entryCard,{left:()=>destination().left,top:()=>destination().top,duration:.35,ease:'power2.inOut'},10.8)
-        .call(()=>{world.dataset.entry='revealing';world.classList.remove('is-entering');startWorld();},[],11.2)
-        .to(stage,{autoAlpha:1,duration:1},11.2)
-        .to(entryCard,{autoAlpha:0,duration:1},11.2)
-        .to([infection,mycelium],{autoAlpha:0,duration:1},11.2)
-        .to(canvas,{autoAlpha:1,duration:.9},11.4)
-        .fromTo(copy,{y:18,autoAlpha:0},{y:0,autoAlpha:1,duration:.8,ease:'power3.out'},12)
-        .to(worldHeader,{autoAlpha:1,duration:.6},12);
+        .to(entryCard,{autoAlpha:0,duration:.8},7.8)
+        .call(()=>{world.dataset.entry='revealing';world.classList.remove('is-entering');startWorld();},[],9.35)
+        .to(stage,{autoAlpha:1,duration:.15},9.4)
+        .fromTo(blood,{autoAlpha:0,scale:.86,filter:'blur(9px) brightness(.12)'},{autoAlpha:1,scale:1,filter:'blur(0px) brightness(1)',duration:2.2,ease:'power2.inOut',clearProps:'filter,transform'},9.5)
+        .to(mycelium,{autoAlpha:0,duration:.5},9.1)
+        .to(canvas,{autoAlpha:1,duration:.8},10.8)
+        .fromTo(copy,{y:14,autoAlpha:0},{y:0,autoAlpha:1,duration:.8,ease:'power3.out'},11.5)
+        .to(worldHeader,{autoAlpha:1,duration:.6},11.5);
     }
     let cardPress=null;
     card.addEventListener('pointerdown',event=>{if(event.isPrimary&&event.button===0)cardPress={id:event.pointerId,x:event.clientX,y:event.clientY};});
@@ -919,7 +955,7 @@ window.VoidInfection=class VoidInfection {
     world.addEventListener('close',stopWorld);
     motionPreference.addEventListener('change',()=>{
       if(!world.open||world.dataset.arcade)return;
-      if(world.dataset.entry&&reduceMotion()){resetEntrance();gsap.set(canvas,{clearProps:'opacity,visibility'});$('#world-close').focus({preventScroll:true});}
+      if(world.dataset.entry&&reduceMotion()){resetEntrance(true);gsap.set(canvas,{clearProps:'opacity,visibility'});$('#world-close').focus({preventScroll:true});}
       if(!world.dataset.entry)startWorld();
     });
   }
