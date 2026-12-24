@@ -38,6 +38,7 @@ window.VoidShooter=class VoidShooter {
     if(this.run){const delta=this.top-this.run.top;this.run.top=this.top;this.run.bottom=this.bottom;this.run.height=this.h/this.scale;this.run.player.y=this.bottom;for(const e of this.run.enemies){e.homeY+=delta;e.y+=delta;}}
   }
   start() {
+    if(this.world.dataset.entry)return;
     if(['launching','playing','paused'].includes(this.mode))return;
     this.save();this.mode='launching';this.world.dataset.arcade='launching';this.onLaunch();this.resize();
     window.gsap?.killTweensOf(this.hero);window.gsap?.set(this.hero,{clearProps:'opacity,visibility,transform'});
