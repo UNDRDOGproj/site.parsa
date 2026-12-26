@@ -25,3 +25,5 @@ Browser checks covered the Persian phone layout, single-click activation, repeat
 The element-destruction stage runs first: connected roots trace glyph contours, buttons constrict, and complete rendered text splits along a jagged fracture before consumption. Persian words remain joined because their complete render is clipped rather than splitting Unicode letters. Only after these attacks finish does the full-screen weave begin. Existing strands keep a fixed width; coverage comes from additional overlapping strands. Cancellation restores source elements and removes temporary fragments.
 
 The component phase now blackens nested header controls as well as hero buttons. The connected takeover reaches full coverage at 14 seconds, with a shorter final fill and the same explicit opaque end mask.
+
+Component trace paths now have explicit disappearance deadlines and are completely removed before fullscreen growth starts. Three overlapping fixed-width weave passes grow from reached network nodes across neighboring cells, closing spaces before the final coverage guard. The original fullscreen canvas remains continuous through the reveal.

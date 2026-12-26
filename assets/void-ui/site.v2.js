@@ -321,7 +321,7 @@ window.VoidInfection=class VoidInfection {
       const a=parent[i]<0?origin:points[parent[i]],b=points[i],bend=(this.hash(i,153)-.5)*.45;
       edges.push({a,b,c:{x:(a.x+b.x)/2-(b.y-a.y)*bend,y:(a.y+b.y)/2+(b.x-a.x)*bend},start:parent[i]<0?0:distance[parent[i]]/maximum*.72+.035,end:distance[i]/maximum*.72+.035});
     }
-    points.push(origin);return {points,edges,step:Math.max(w/cols,h/rows)};
+    points.push(origin);return {points,edges,cols,rows,step:Math.max(w/cols,h/rows)};
   }
   growNetwork(c,network,p) {
     c.strokeStyle='white';c.lineJoin='round';c.lineCap='round';c.lineWidth=2.8;
@@ -336,6 +336,25 @@ window.VoidInfection=class VoidInfection {
         c.moveTo(edge.a.x+ox,edge.a.y+oy);c.quadraticCurveTo(edge.a.x+(edge.c.x-edge.a.x)*t+ox,edge.a.y+(edge.c.y-edge.a.y)*t+oy,x+ox,y+oy);visible=true;
       }
       if(visible)c.stroke();
+    }
+  }
+  overweave(c,network,p){
+    // Each reached node sends thin interlaced strands across its own cell.
+    // Three successive passes overlap neighboring cells, closing every seam.
+    const cellW=this.w/network.cols,cellH=this.h/network.rows;c.strokeStyle='white';c.lineWidth=2.8;c.lineCap='round';
+    for(let pass=0;pass<3;pass++){
+      c.beginPath();
+      for(let i=0;i<network.edges.length;i++){
+        const edge=network.edges[i],growth=this.clamp((p-edge.end*.55-.12-pass*.075)/.14);if(!growth)continue;
+        const col=i%network.cols,row=Math.floor(i/network.cols),cx=(col+.5)*cellW,cy=(row+.5)*cellH;
+        const vertical=pass===1,span=(vertical?cellH:cellW)*.72,across=(vertical?cellW:cellH)*.72,lanes=Math.ceil(across*2/2);
+        for(let lane=0;lane<=lanes;lane++){
+          const t=this.clamp(growth*1.5-lane/lanes*.5);if(!t)continue;
+          const cross=-across+lane/lanes*across*2,start=-span,end=-span+span*2*t,jitter=(this.hash(i+lane,pass+911)-.5)*.8;
+          if(vertical){c.moveTo(cx+cross,cy+start);c.quadraticCurveTo(cx+cross+jitter,cy+(start+end)/2,cx+cross,cy+end);}
+          else{c.moveTo(cx+start,cy+cross);c.quadraticCurveTo(cx+(start+end)/2,cy+cross+jitter,cx+end,cy+cross);}
+        }
+      }c.stroke();
     }
   }
   root(from,to,start,end,width=2) {
@@ -392,7 +411,7 @@ window.VoidInfection=class VoidInfection {
       const start=this.paths.length;this.root(origin,c.contact,.015,c.arrival,2.2);
       if(c.text&&c.glyphs)this.lettering(c);else if(!c.text)this.outline(c);
       else this.root(c.contact,{x:c.x+c.w*.5,y:c.y+c.h*.5},c.arrival,c.arrival+.2,.7);
-      const group=this.paths.splice(start);if(group.length<=perComponent)this.paths.push(...group);else for(let i=0;i<perComponent;i++)this.paths.push(group[Math.floor(i*group.length/perComponent)]);
+      const group=this.paths.splice(start);for(const path of group){path.fadeStart=c.arrival+.35;path.fadeEnd=c.arrival+.46;}if(group.length<=perComponent)this.paths.push(...group);else for(let i=0;i<perComponent;i++)this.paths.push(group[Math.floor(i*group.length/perComponent)]);
     }
     this.active=true;this.paint(0,true);
   }
@@ -403,6 +422,7 @@ window.VoidInfection=class VoidInfection {
   filaments(c,p) {
     c.lineCap=c.lineJoin='round';
     for(const path of this.paths){
+      const alpha=1-this.clamp((p-path.fadeStart)/(path.fadeEnd-path.fadeStart));if(!alpha)continue;c.globalAlpha=alpha;
       const growth=this.clamp((p-path.start)/(path.end-path.start));if(!growth)continue;
       const count=(path.points.length-1)*growth,last=Math.floor(count),fraction=count-last;
       c.beginPath();c.moveTo(path.points[0].x,path.points[0].y);
@@ -412,7 +432,7 @@ window.VoidInfection=class VoidInfection {
       c.strokeStyle='#100914da';c.lineWidth=path.width*.8+.6;c.stroke();
       c.strokeStyle=path.width>1?'#55405da0':'#66507588';c.lineWidth=Math.max(.25,path.width*.23);c.stroke();
       if(path.width>1&&growth>.35){c.fillStyle='#170d20';c.beginPath();c.arc(x,y,path.width*1.3,0,Math.PI*2);c.fill();c.fillStyle='#9e7aa655';c.fillRect(x-.5,y-1,.8,.8);}
-    }
+    }c.globalAlpha=1;
   }
   paint(p,force=false) {
     if(!this.active)return;
@@ -420,12 +440,12 @@ window.VoidInfection=class VoidInfection {
     // The effect is deliberately slow: 30fps is sufficient and kinder to phones.
     const now=performance.now();if(!force&&p<1&&now-this.lastPaint<30)return;this.lastPaint=now;
     const mask=this.mask.getContext('2d');mask.clearRect(0,0,this.w,this.h);mask.fillStyle='white';
-    this.growNetwork(mask,this.network,this.clamp((p-.56)/.44));
+    const takeover=this.clamp((p-.56)/.44);this.growNetwork(mask,this.network,takeover);this.overweave(mask,this.network,takeover);
     if(p===1)mask.fillRect(0,0,this.w,this.h);
     this.material(this.b,this.mask);
     this.f.clearRect(0,0,this.w,this.h);
-    this.f.globalAlpha=1-this.clamp((p-.72)/.25);this.filaments(this.f,Math.min(1,p/.56));this.f.globalAlpha=1;
-    if(p>=.97)this.f.clearRect(0,0,this.w,this.h);
+    if(p<.56)this.filaments(this.f,p/.56);
+    else this.f.clearRect(0,0,this.w,this.h);
     this.paintCard(p);
   }
   paintCard(p) {

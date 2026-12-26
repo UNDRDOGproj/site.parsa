@@ -8,14 +8,14 @@ function canvas(){
   const c={width:300,height:150};
   const check=(...args)=>{for(const n of args)if(typeof n==='number')assert(Number.isFinite(n),'Geometry must remain finite');};
   const ctx={
-    clearCount:0,fullMask:false,lastDraw:null,
+    clearCount:0,strokeCount:0,fullMask:false,lastDraw:null,
     clearRect(...a){check(...a);this.clearCount++;},
     fillRect(x,y,w,h){check(x,y,w,h);if(x===0&&y===0&&w>=c.width&&h>=c.height)this.fullMask=true;},
     drawImage(image,...a){check(...a);this.lastDraw=image;if(this.globalCompositeOperation!=='destination-in')this.lastSurface=image;},
     createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};},
     putImageData(){},createRadialGradient(){return {addColorStop(){}};},
     beginPath(){},closePath(){},moveTo:check,lineTo:check,quadraticCurveTo:check,
-    arc:check,ellipse:check,fill(){},stroke(){},save(){},restore(){}
+    arc:check,ellipse:check,fill(){},stroke(){this.strokeCount++;},save(){},restore(){}
   };
   c.getContext=()=>ctx;return c;
 }
@@ -28,6 +28,9 @@ assert(growth.paths.length>30&&growth.paths.length<=540,'Phone growth geometry i
 const arrivals=new Map(growth.network.edges.map(edge=>[edge.b,edge.end]));
 for(const edge of growth.network.edges){assert(edge.end>edge.start);if(arrivals.has(edge.a))assert(edge.start>=arrivals.get(edge.a)-1e-10,'Every new root starts only after its parent reaches it');}
 assert(!source.includes('this.disk('),'Growth must use connected roots instead of radial blobs');
+assert(growth.paths.every(path=>Number.isFinite(path.fadeEnd)),'Every component trace has a removal deadline');
+front.getContext().strokeCount=0;growth.paint(.559,true);assert.equal(front.getContext().strokeCount,0,'Consumed outlines disappear before full-screen growth begins');
+growth.paint(.94,true);assert(growth.network.edges.every(edge=>.86>edge.end*.55+.12+.15+.14),'All three gap-closing passes complete before the reveal');
 growth.paint(.45,true);
 growth.paint(1,true);
 assert(growth.mask.getContext().fullMask,'Final takeover explicitly covers the full viewport');
