@@ -5,7 +5,7 @@ window.VoidShooter=class VoidShooter {
     this.$=s=>world.querySelector(s);this.canvas=this.$('#arcade-canvas');this.ctx=this.canvas.getContext('2d');
     this.fa=document.documentElement.lang==='fa';this.tr=(en,fa)=>this.fa?fa:en;
     this.n=n=>new Intl.NumberFormat(this.fa?'fa-IR':'en-US',{useGrouping:false}).format(n);
-    this.ship=this.$('#world-pulse img');this.hero=this.$('#world-hero');this.mode='idle';this.frame=0;this.keys=new Set();this.direction=0;
+    this.$('#arcade-wave').parentElement.querySelector('span').textContent=this.tr('Level','مرحله');this.ship=this.$('#world-pulse img');this.hero=this.$('#world-hero');this.mode='idle';this.frame=0;this.keys=new Set();this.direction=0;
     this.best=0;try{const v=Number(localStorage.getItem('void-arcade-best-v1'));if(Number.isSafeInteger(v)&&v>0&&v<1e9)this.best=v;}catch{}
     this.$('#world-pulse').setAttribute('aria-label',this.tr('Launch the skull ship','پرواز با سفینهٔ جمجمه'));
     this.$('#arcade-launch').addEventListener('click',()=>this.start());
@@ -57,7 +57,7 @@ window.VoidShooter=class VoidShooter {
   updateHud() {
     const r=this.run;
     this.$('#arcade-score').textContent=this.n(r.score);this.$('#arcade-best').textContent=this.n(Math.max(this.best,r.score));
-    this.$('#arcade-wave').textContent=this.n(r.wave);this.$('#arcade-lives').textContent=this.n(r.player.hp);
+    this.$('#arcade-wave').textContent=this.n(r.wave);this.$('#arcade-wave').title=this.tr(`${r.enemies.length} enemies remaining of ${r.levelTotal}`,`${this.n(r.enemies.length)} دشمن باقی‌مانده از ${this.n(r.levelTotal)}`);this.$('#arcade-lives').textContent=this.n(r.player.hp);
   }
   pause(paused) {
     if(!['playing','paused'].includes(this.mode))return;
@@ -141,7 +141,7 @@ window.VoidShooter=class VoidShooter {
       if(this.ship.complete&&this.ship.naturalWidth){if(!this.redSkull){this.redSkull=document.createElement('canvas');this.redSkull.width=128;this.redSkull.height=128;const ink=this.redSkull.getContext('2d');ink.drawImage(this.ship,0,0,128,128);ink.globalCompositeOperation='source-in';ink.fillStyle='#d34158';ink.fillRect(0,0,128,128);}c.drawImage(this.redSkull,-15,-16,30,30);}
       if(p.shield>0){c.strokeStyle=`rgba(243,83,115,${.3+Math.sin(r.time*12)*.2})`;c.beginPath();c.ellipse(0,0,35,32,0,0,Math.PI*2);c.stroke();}c.restore();
     }
-    if(r.intermission>0){c.textAlign='center';c.fillStyle='#f4f1eb';c.font='600 22px Switzer, sans-serif';c.fillText(this.tr(`WAVE ${r.wave}`,`موج ${this.n(r.wave)}`),240,(this.top+this.bottom)/2);}
+    if(r.intermission>0){c.textAlign='center';c.fillStyle='#f4f1eb';c.font='600 22px Switzer, sans-serif';c.fillText(this.tr(`LEVEL ${r.wave}`,`موج ${this.n(r.wave)}`),240,(this.top+this.bottom)/2);}
     c.restore();
   }
 };

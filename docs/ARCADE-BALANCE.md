@@ -13,3 +13,5 @@ Enemy projectile speed caps at 300, boss shots at 330, and boss firing accelerat
 These figures are verified with simulation assertions. They still need human playtesting for subjective difficulty and long-run build diversity.
 
 Automatic ten-kill overdrive has been removed. The ship keeps its single base shot until a purchased Splitfang or Blood surge upgrade explicitly changes its weapons.
+
+Minion counts are finite budgets for the entire level, not each entry group. Missed enemies leave permanently, award no score, and never recycle. Bosses one through five are solo; boss six introduces two finite escorts, then two more every two boss encounters, capped at eight.

@@ -9,7 +9,7 @@ export class VoidRun {
     this.shop=false;this.currentOffers=null;this.wave++;this.waveTime=0;this.intermission=1.2;this.fire=.15;this.bullets=[];this.hostile=[];this.beams=[];this.enemies=[];this.player.shield=Math.max(2,this.player.shield);
     this.cycle=Math.floor((this.wave-1)/4)+1;this.bossStage=this.wave%4===0;
     if(this.bossStage){const maxHp=Math.round(3500*(1+.55*(this.cycle-1)+.12*Math.pow(this.cycle-1,2)));this.enemies.push({x:240,y:this.top+60,homeX:240,homeY:this.top+60,hp:maxHp,maxHp,boss:true,kind:3,visible:true,phase:0,attackTimer:2,ability:(this.cycle-1)%3,shielded:false});}
-    else{const count=Math.min(40,4+2*(this.wave-Math.floor(this.wave/4)-1));for(let i=0;i<count;i++)this.enemies.push({x:-60,y:this.top-60,homeX:65+(i%6)*70,homeY:this.top+45+(i%3)*26,hp:20+(this.wave-1)*4,maxHp:20+(this.wave-1)*4,kind:(i+this.wave)%3,entry:1.2+i*Math.max(.2,.42-this.cycle*.025),side:i%2?1:-1,visible:false,dive:false,t:0});}
+    if(!this.bossStage||this.cycle>5){const count=this.bossStage?Math.min(8,2+2*Math.floor((this.cycle-6)/2)):Math.min(40,4+2*(this.wave-Math.floor(this.wave/4)-1));for(let i=0;i<count;i++)this.enemies.push({x:-60,y:this.top-60,homeX:65+(i%6)*70,homeY:this.top+45+(i%3)*26,hp:20+(this.wave-1)*4,maxHp:20+(this.wave-1)*4,kind:(i+this.wave)%3,entry:(this.bossStage?4:1.2)+i*Math.max(.2,.42-this.cycle*.025),side:i%2?1:-1,visible:false,dive:false,t:0});}this.levelTotal=this.enemies.length;
     this.events.push({type:'wave',value:this.wave,boss:this.bossStage});
   }
   offers(){
@@ -78,8 +78,8 @@ export class VoidRun {
         if(age<.7){const t=age/.7;e.x=(e.side<0?-50:530)+(e.homeX-(e.side<0?-50:530))*(1-Math.pow(1-t,3));e.y=this.top-35+(e.homeY-this.top+35)*t;e.dive=false;}
         else if(age<1.3){e.x=e.homeX+Math.sin(age*3)*6;e.y=e.homeY;e.dive=false;}
         else{const t=(age-1.3)*(.88+Math.min(this.cycle,12)*.075);if(!e.dive){e.aim=p.x;e.fromX=e.x;}e.dive=true;e.t=t;e.x=e.fromX+(e.aim-e.fromX)*Math.min(1,t)+Math.sin(t*(e.kind===1?9:5.5))*(e.kind===2?95:50);e.y=e.homeY+t*(this.bottom-this.top)*.7;
-          if(this.random()<dt*(Math.min(2.5,1.05+this.cycle*.16))){const a=Math.atan2(p.y-e.y,p.x-e.x);this.hostile.push({x:e.x,y:e.y,vx:Math.cos(a)*(Math.min(300,190+this.cycle*12)),vy:Math.sin(a)*(190+this.cycle*15)});}
-          if(e.y>this.bottom+65){e.entry=this.waveTime+.6+(e.homeX/480)*.35;e.visible=false;e.dive=false;continue;}
+          if(this.random()<dt*(Math.min(2.5,1.05+this.cycle*.16))){const a=Math.atan2(p.y-e.y,p.x-e.x);this.hostile.push({x:e.x,y:e.y,vx:Math.cos(a)*(Math.min(300,190+this.cycle*12)),vy:Math.sin(a)*(Math.min(300,190+this.cycle*12))});}
+          if(e.y>this.bottom+65){e.hp=0;e.escaped=true;e.visible=false;e.dive=false;this.events.push({type:'escaped'});continue;}
         }
       }
       for(const b of this.bullets){if(!b.dead&&Math.abs(b.x-e.x)<(e.boss?42:19)&&Math.abs(b.y-e.y)<(e.boss?30:16)){

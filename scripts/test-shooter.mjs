@@ -23,3 +23,7 @@ const hp=make();hp.wave=3;hp.nextWave();assert.equal(hp.enemies[0].maxHp,3500);c
 console.log('Balance checks passed: 4/6/8/10 assault ramp, 50 base DPS, 3,500-HP first boss.');
 
 const noHiddenBoost=make();noHiddenBoost.kills=9;noHiddenBoost.strike({hp:1,x:0,y:0,dive:false},12);assert.equal(noHiddenBoost.kills,10);assert.equal(noHiddenBoost.boost,0,'Kills never secretly add extra guns');
+
+for(let boss=1;boss<=8;boss++){const run=make();run.wave=boss*4-1;run.nextWave();assert.equal(run.enemies.filter(e=>e.boss).length,1);const escorts=run.enemies.filter(e=>!e.boss);assert.equal(escorts.length,boss<=5?0:Math.min(8,2+2*Math.floor((boss-6)/2)));}
+const finite=make();finite.fire=100;finite.enemies.forEach(e=>{e.entry=-10;});finite.update(0);assert.equal(finite.enemies.length,0,'Missed minions leave permanently rather than spawning again');assert(finite.shop);assert.equal(finite.kills,0,'Escapes award no kills or points');
+console.log('Fixed per-level budgets, no respawning, and escorts only after boss five passed.');
