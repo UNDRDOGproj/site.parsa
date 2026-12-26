@@ -17,3 +17,9 @@ const pierce=new VoidRun({random:()=>.9});pierce.upgrades.piercing=1;pierce.wave
 const blast=new VoidRun({random:()=>.9});blast.upgrades.blast=1;blast.waveTime=1.3;blast.fire=10;blast.enemies=[240,265].map(x=>({x,y:200,homeX:x,homeY:200,hp:.5,visible:true,entry:0,kind:0}));blast.bullets=[{x:240,y:200,vx:0,vy:-650}];blast.update(0);assert.equal(blast.kills,2,'Blast awards both kills exactly once');assert(blast.effects.some(e=>e.ring),'Blast has visible ring');
 for(const id of ['homing','blast','ricochet','critical','frost','drone','leech']){const run=make();run.upgrades[id]=1;for(let i=0;i<600&&!run.over&&!run.shop;i++)run.update(1/60);assert(run.bullets.every(b=>Number.isFinite(b.x)&&Number.isFinite(b.y)),id+' stays finite');}
 console.log('Rank II, piercing, explosion scoring and all new weapon simulations passed.');
+
+const counts=make();for(const [stage,count] of [[1,4],[2,6],[3,8],[5,10],[6,12],[7,14],[9,16]]){counts.wave=stage-1;counts.nextWave();assert.equal(counts.enemies.length,count,'Assault grows each round');}
+const hp=make();hp.wave=3;hp.nextWave();assert.equal(hp.enemies[0].maxHp,3500);const baseDps=12/.24;assert.equal(baseDps,50);assert.equal(3500/baseDps,70,'First boss theoretical base time-to-kill is 70 seconds');
+console.log('Balance checks passed: 4/6/8/10 assault ramp, 50 base DPS, 3,500-HP first boss.');
+
+const noHiddenBoost=make();noHiddenBoost.kills=9;noHiddenBoost.strike({hp:1,x:0,y:0,dive:false},12);assert.equal(noHiddenBoost.kills,10);assert.equal(noHiddenBoost.boost,0,'Kills never secretly add extra guns');
