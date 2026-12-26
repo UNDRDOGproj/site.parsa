@@ -467,6 +467,7 @@
     function paintInfection() {fungus.paint(spread.progress);}
     function resetEntrance(keepSurface=false) {
       entrance?.kill();entrance=null;
+      document.querySelectorAll('.infection-suffocated').forEach(el=>el.classList.remove('infection-suffocated'));
       for(const item of damage){item.el.style.cssText=item.style;gsap.set(item.el,{clearProps:'opacity,visibility,filter,transform'});item.fragments?.forEach(part=>part.remove());}damage=[];entryCard?.remove();entryCard=null;entryAnchor=null;
       delete world.dataset.entry;world.classList.remove('is-entering');world.removeAttribute('aria-busy');
       stage.inert=copy.inert=worldHeader.inert=false;
@@ -513,23 +514,24 @@
       entrance=gsap.timeline({onComplete:()=>{
         resetEntrance(true);gsap.set(canvas,{clearProps:'opacity,visibility'});startWorld();$('#world-close').focus({preventScroll:true});
       }});
-      entrance.to(spread,{progress:1,duration:18,ease:'none',onUpdate:paintInfection},0)
+      entrance.to(spread,{progress:1,duration:14,ease:'none',onUpdate:paintInfection},0)
         .to(replica,{backgroundColor:'#100914',color:'#a894ad',duration:2.4},1.6)
         .to($('img',replica),{filter:'grayscale(1) brightness(.45)',duration:2.4},1.6)
         .to(replica,{autoAlpha:0,duration:.8},7.7)
         .to(entryCard,{autoAlpha:0,duration:.8},9.5)
-        .call(()=>{world.dataset.entry='revealing';world.classList.remove('is-entering');startWorld();},[],18.35)
-        .to(stage,{autoAlpha:1,duration:.15},18.4)
-        .fromTo(blood,{autoAlpha:0,scale:.86,filter:'blur(9px) brightness(.12)'},{autoAlpha:1,scale:1,filter:'blur(0px) brightness(1)',duration:2.2,ease:'power2.inOut',clearProps:'filter,transform'},18.5)
-        .to(mycelium,{autoAlpha:0,duration:.5},18.1)
-        .to(canvas,{autoAlpha:1,duration:.8},19.8)
-        .fromTo(copy,{y:14,autoAlpha:0},{y:0,autoAlpha:1,duration:.8,ease:'power3.out'},20.5)
-        .to($('.brand',worldHeader),{autoAlpha:1,duration:.6},20.5);
+        .call(()=>{world.dataset.entry='revealing';world.classList.remove('is-entering');startWorld();},[],14.05)
+        .to(stage,{autoAlpha:1,duration:.15},14.1)
+        .fromTo(blood,{autoAlpha:0,scale:.86,filter:'blur(9px) brightness(.12)'},{autoAlpha:1,scale:1,filter:'blur(0px) brightness(1)',duration:2.2,ease:'power2.inOut',clearProps:'filter,transform'},14.2)
+        .to(mycelium,{autoAlpha:0,duration:.5},13.8)
+        .to(canvas,{autoAlpha:1,duration:.8},15.5)
+        .fromTo(copy,{y:14,autoAlpha:0},{y:0,autoAlpha:1,duration:.8,ease:'power3.out'},16.2)
+        .to($('.brand',worldHeader),{autoAlpha:1,duration:.6},16.2);
       // Each attack starts only after its connected roots have wrapped that element.
       records.forEach((item,index)=>{
-        const at=(fungus.components[index].arrival+.3)*10.08;
+        const at=(fungus.components[index].arrival+.3)*7.84;
         if(!item.text){
-          entrance.to(item.el,{scaleX:.94,scaleY:.85,rotation:-1.5,duration:.5,ease:'power2.inOut'},at)
+          entrance.call(()=>{item.el.classList.add('infection-suffocated');item.el.querySelectorAll('button,a,.glass').forEach(el=>el.classList.add('infection-suffocated'));},[],at)
+            .to(item.el,{backgroundColor:'#050407',color:'#35101a',scaleX:.94,scaleY:.85,rotation:-1.5,duration:.5,ease:'power2.inOut'},at)
             .to(item.el,{scaleX:.88,scaleY:.7,autoAlpha:0,filter:'blur(2px)',duration:.7},at+.55);
           return;
         }

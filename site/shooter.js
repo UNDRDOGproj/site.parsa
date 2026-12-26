@@ -34,7 +34,7 @@ window.VoidShooter=class VoidShooter {
   resize() {
     this.w=this.world.clientWidth;this.h=this.world.clientHeight;this.scale=Math.min(this.w-24,640,this.h*.9)/480;this.offset=(this.w-480*this.scale)/2;
     const dpr=Math.min(devicePixelRatio||1,1.5);this.canvas.width=Math.round(this.w*dpr);this.canvas.height=Math.round(this.h*dpr);this.ctx.setTransform(dpr,0,0,dpr,0,0);
-    this.top=(this.w<641?126:108)/this.scale;this.bottom=(this.h-85)/this.scale;
+    this.top=(this.w<641?162:148)/this.scale;this.bottom=(this.h-85)/this.scale;
     if(this.run){const delta=this.top-this.run.top;this.run.top=this.top;this.run.bottom=this.bottom;this.run.height=this.h/this.scale;this.run.player.y=this.bottom;for(const e of this.run.enemies){e.homeY+=delta;e.y+=delta;}}
   }
   start() {
@@ -65,7 +65,7 @@ window.VoidShooter=class VoidShooter {
     this.mode=paused?'paused':'playing';this.$('#arcade-paused').hidden=!paused;
     this.$('#arcade-pause').textContent=this.tr(paused?'Resume':'Pause',paused?'ادامه':'توقف');
     this.$('#arcade-pause').setAttribute('aria-pressed',String(paused));
-    if(paused){cancelAnimationFrame(this.frame);this.frame=0;this.save();this.$('#arcade-resume').focus({preventScroll:true});}
+    if(paused){cancelAnimationFrame(this.frame);this.frame=0;this.$('#arcade-resume').focus({preventScroll:true});}
     else{this.canvas.focus({preventScroll:true});this.last=0;this.tick(performance.now());}
   }
   tick(time) {
@@ -74,13 +74,23 @@ window.VoidShooter=class VoidShooter {
     const left=this.keys.has('ArrowLeft')||this.keys.has('KeyA'),right=this.keys.has('ArrowRight')||this.keys.has('KeyD');
     this.run.update(dt,this.direction||(Number(right)-Number(left)));
     for(const event of this.run.events){
-      if(event.type==='wave')this.$('#arcade-note').textContent=this.tr(`Wave ${event.value} · clear the swarm`,`موج ${this.n(event.value)} · مهاجم‌ها رو پاک کن`);
+      if(event.type==='wave')this.$('#arcade-note').textContent=event.boss?this.tr('Boss stage · watch the red warnings','مرحلهٔ غول · مراقب هشدارهای قرمز باش'):this.tr(`Assault ${((event.value-1)%4)+1}/3 · incoming swarm`,`یورش ${this.n(((event.value-1)%4)+1)}/۳ · هجوم مهاجم‌ها`);
       if(event.type==='boost')this.$('#arcade-note').textContent=this.tr('Overdrive · twin fire!','قدرت بیشتر · شلیک دوتایی!');
       if(event.type==='hit')this.$('#arcade-note').textContent=this.tr('Shield recharging…','سپر داره شارژ می‌شه…');
     }
     this.run.events=[];this.updateHud();this.render();
     if(this.run.over){this.finish();return;}
+    if(this.run.shop){this.openShop();return;}
     this.frame=requestAnimationFrame(t=>this.tick(t));
+  }
+  openShop(){
+    this.mode='shop';this.keys.clear();this.direction=0;this.drag=null;this.playControls(true);
+    const panel=document.createElement('div');panel.className='arcade-overlay arcade-upgrades';panel.style.display='grid';
+    const box=document.createElement('div');box.className='arcade-panel';const title=document.createElement('h3');title.textContent=this.tr('Choose your graft','ارتقای سفینه');box.appendChild(title);
+    const note=document.createElement('p');note.textContent=this.tr('Choose a graft or continue free. Prices reduce your final score and can take it below zero.','یک ارتقا بگیر یا رایگان ادامه بده. هزینه از امتیاز نهایی کم می‌شود و می‌تواند آن را منفی کند.');box.appendChild(note);
+    const choose=offer=>{if(this.mode!=='shop'||!this.run.buy(offer))return;panel.remove();this.playControls(false);this.mode='playing';this.last=0;this.canvas.focus({preventScroll:true});this.tick(performance.now());};
+    for(const offer of this.run.offers()){const button=document.createElement('button');button.className='glass button on-dark';const name=document.createElement('strong');name.textContent=this.fa?offer.fa:offer.name;const detail=document.createElement('span');detail.textContent=this.fa?offer.detail:offer.description;const price=document.createElement('small');price.textContent=this.tr('Cost ','هزینه ')+this.n(offer.price)+this.tr(' · score after: ',' · امتیاز بعد: ')+this.n(this.run.score-offer.price);button.append(name,detail,price);button.addEventListener('click',()=>choose(offer));box.appendChild(button);}
+    const skip=document.createElement('button');skip.className='arcade-retry';skip.textContent=this.tr('Keep score · continue','حفظ امتیاز · ادامه');skip.addEventListener('click',()=>choose(null));box.appendChild(skip);panel.appendChild(box);this.world.appendChild(panel);box.querySelector('button').focus();
   }
   finish() {
     this.mode='over';this.world.dataset.arcade='over';this.save();this.keys.clear();this.direction=0;
@@ -93,7 +103,7 @@ window.VoidShooter=class VoidShooter {
   }
   playControls(inert) {for(const el of [this.canvas,this.$('.arcade-hud'),this.$('.arcade-bottom')])el.inert=inert;}
   stop() {
-    cancelAnimationFrame(this.frame);this.frame=0;this.save();this.mode='idle';delete this.world.dataset.arcade;
+    this.world.querySelector('.arcade-upgrades')?.remove();cancelAnimationFrame(this.frame);this.frame=0;this.save();this.mode='idle';delete this.world.dataset.arcade;
     this.keys.clear();this.direction=0;this.drag=null;this.$('#arcade-result').hidden=true;this.$('#arcade-paused').hidden=true;
     this.$('#arcade-pause').textContent=this.tr('Pause','توقف');this.$('#arcade-pause').setAttribute('aria-pressed','false');
     window.gsap?.set(this.hero,{clearProps:'opacity,visibility,transform'});
@@ -107,12 +117,15 @@ window.VoidShooter=class VoidShooter {
     c.save();c.translate(this.offset,0);c.scale(s,s);
     for(let i=0;i<55;i++){const x=(i*137.51)%480,y=(i*71.7+r.time*(18+i%4*8))%(this.h/s);c.fillStyle=i%7?'#f5f1ea66':'#ef536888';c.fillRect(x,y,1.5,i%4===0?4:1.5);}
     c.strokeStyle='#d7b6ef22';c.lineWidth=1/s;c.strokeRect(0,this.top-18,480,this.bottom-this.top+63);
-    for(const b of r.bullets){c.fillStyle=r.boost>0?'#ff8a9e':'#f4f1eb';c.fillRect(b.x-1.5,b.y-9,3,15);}
+    for(const beam of r.beams){c.fillStyle=beam.age<1?'#e82d4425':'#e82d44cc';c.fillRect(beam.x-beam.width/2,this.top,beam.width,this.bottom-this.top+30);c.strokeStyle='#ff5a71';c.setLineDash(beam.age<1?[8,8]:[]);c.strokeRect(beam.x-beam.width/2,this.top,beam.width,this.bottom-this.top+30);c.setLineDash([]);}
+    const boss=r.enemies.find(e=>e.boss);if(boss){c.fillStyle='#280b16';c.fillRect(40,this.top-20,400,5);c.fillStyle='#b92640';c.fillRect(40,this.top-20,400*boss.hp/boss.maxHp,5);c.textAlign='center';c.font='12px sans-serif';c.fillStyle='#e99aa6';c.fillText(this.tr(['The Rift · lane rupture','The Choir · spiral shield','The Reaper · blood charge'][boss.ability],['شکاف · گسست مسیر','هم‌سرایان · سپر مارپیچ','دروگر · یورش خون'][boss.ability]),240,this.top-32);if(boss.warning){c.fillStyle='#dc24452a';c.fillRect(boss.warningX-35,this.top,70,this.bottom-this.top);}}
+    for(const b of r.bullets){c.fillStyle=r.boost>0?'#ff8a9e':'#b12b40';c.fillRect(b.x-1.5,b.y-9,3,15);}
     for(const b of r.hostile){c.fillStyle='#ff617c';c.beginPath();c.arc(b.x,b.y,3.5,0,Math.PI*2);c.fill();}
     for(const e of r.enemies){
+      if(!e.visible)continue;
       c.save();c.translate(e.x,e.y);if(e.dive)c.rotate(Math.sin(e.t*5)*.35);
-      if(e.boss)c.scale(1.8,1.6);
-      c.strokeStyle=e.kind===1?'#d0a5f2':e.kind===2?'#ffad88':'#f06480';c.fillStyle=e.kind===1?'#45254e':'#4b2034';c.lineWidth=1.5;
+      if(e.boss)c.scale(2.4,2.1);if(e.flash)c.globalAlpha=.5;if(e.shielded){c.strokeStyle='#ff385a';c.beginPath();c.ellipse(0,0,29,25,0,0,Math.PI*2);c.stroke();}
+      c.strokeStyle=e.kind===1?'#cc314d':e.kind===2?'#9c192f':'#ed6575';c.fillStyle=e.kind===1?'#45254e':'#4b2034';c.lineWidth=1.5;
       c.beginPath();c.moveTo(-20,-9);c.lineTo(-12,9);c.lineTo(-5,4);c.lineTo(0,12);c.lineTo(5,4);c.lineTo(12,9);c.lineTo(20,-9);c.lineTo(7,-2);c.lineTo(0,-11);c.lineTo(-7,-2);c.closePath();c.fill();c.stroke();
       c.fillStyle='#fff3e6';c.fillRect(-7,-1,3,3);c.fillRect(4,-1,3,3);c.restore();
     }
@@ -120,9 +133,11 @@ window.VoidShooter=class VoidShooter {
     const p=r.player;
     if(!r.over){
       c.save();c.translate(p.x,p.y);
-      c.fillStyle='#ef5368';c.globalAlpha=.7+Math.sin(r.time*40)*.25;c.beginPath();c.moveTo(-6,17);c.lineTo(0,30+Math.sin(r.time*35)*7);c.lineTo(6,17);c.fill();c.globalAlpha=1;
-      c.strokeStyle='#eab8ff';c.fillStyle='#39223e';c.lineWidth=1.5;c.beginPath();c.moveTo(0,-25);c.lineTo(29,17);c.lineTo(11,12);c.lineTo(0,18);c.lineTo(-11,12);c.lineTo(-29,17);c.closePath();c.fill();c.stroke();
-      if(this.ship.complete&&this.ship.naturalWidth)c.drawImage(this.ship,-18,-14,36,25);
+      for(const side of [-1,1]){c.save();c.translate(side*15,14);const flame=c.createLinearGradient(0,0,0,35);flame.addColorStop(0,'#ffb1b8');flame.addColorStop(.3,'#c32240');flame.addColorStop(1,'#850b2800');c.fillStyle=flame;c.beginPath();c.moveTo(-5,0);c.lineTo(0,27+Math.sin(r.time*35)*8);c.lineTo(5,0);c.fill();c.restore();}
+      c.shadowColor='#9f142e';c.shadowBlur=14;const armor=c.createLinearGradient(-30,-25,30,25);armor.addColorStop(0,'#b52e48');armor.addColorStop(.45,'#230610');armor.addColorStop(1,'#6e1228');c.fillStyle=armor;c.strokeStyle='#df5268';c.lineWidth=1.3;
+      c.beginPath();c.moveTo(0,-31);c.bezierCurveTo(8,-13,15,-9,30,-25);c.lineTo(36,19);c.lineTo(22,11);c.lineTo(13,22);c.lineTo(0,14);c.lineTo(-13,22);c.lineTo(-22,11);c.lineTo(-36,19);c.lineTo(-30,-25);c.bezierCurveTo(-15,-9,-8,-13,0,-31);c.closePath();c.fill();c.stroke();c.shadowBlur=0;
+      c.strokeStyle='#f07486';for(const side of [-1,1]){c.beginPath();c.moveTo(side*29,-15);c.lineTo(side*24,5);c.lineTo(side*15,12);c.stroke();}
+      if(this.ship.complete&&this.ship.naturalWidth){if(!this.redSkull){this.redSkull=document.createElement('canvas');this.redSkull.width=128;this.redSkull.height=128;const ink=this.redSkull.getContext('2d');ink.drawImage(this.ship,0,0,128,128);ink.globalCompositeOperation='source-in';ink.fillStyle='#d34158';ink.fillRect(0,0,128,128);}c.drawImage(this.redSkull,-15,-16,30,30);}
       if(p.shield>0){c.strokeStyle=`rgba(221,190,255,${.3+Math.sin(r.time*12)*.2})`;c.beginPath();c.ellipse(0,0,35,32,0,0,Math.PI*2);c.stroke();}c.restore();
     }
     if(r.intermission>0){c.textAlign='center';c.fillStyle='#f4f1eb';c.font='600 22px Switzer, sans-serif';c.fillText(this.tr(`WAVE ${r.wave}`,`موج ${this.n(r.wave)}`),240,(this.top+this.bottom)/2);}
