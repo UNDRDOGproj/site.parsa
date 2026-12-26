@@ -40,8 +40,8 @@ window.VoidInfection=class VoidInfection {
     for(let i=0;i<count;i++){
       let x=rand()*this.w,y=rand()*this.h,angle=rand()*Math.PI*2;const step=1.1+rand()*2.2;
       c.beginPath();c.moveTo(x,y);
-      for(let j=0;j<20;j++){angle+=(this.noise(x*.018+31,y*.018)-.5)*.8;x+=Math.cos(angle)*step;y+=Math.sin(angle)*step;c.lineTo(x,y);}
-      c.lineWidth=.25+rand()*.65;c.strokeStyle=i%7?'#46324e38':'#76577b55';c.stroke();
+      for(let j=0;j<14;j++){angle+=(this.noise(x*.018+31,y*.018)-.5)*.8;x+=Math.cos(angle)*step;y+=Math.sin(angle)*step;c.lineTo(x,y);}
+      c.lineWidth=.25+rand()*.65;c.strokeStyle=i%7?'#46324e24':'#76577b33';c.stroke();
       if(i%11===0){const r=.7+rand()*2.7,g=c.createRadialGradient(x-r*.3,y-r*.4,.1,x,y,r);g.addColorStop(0,'#70547199');g.addColorStop(.24,'#2b1539');g.addColorStop(1,'#08050b');c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();}
     }
   }
@@ -136,10 +136,13 @@ window.VoidInfection=class VoidInfection {
     });
     this.network=this.makeNetwork(w,h,{x:this.x,y:this.y},w<700?21:30);
     if(cardCanvas){this.cardMask=document.createElement('canvas');this.cardMask.width=cardCanvas.width;this.cardMask.height=cardCanvas.height;this.cardNetwork=this.makeNetwork(cardCanvas.width,cardCanvas.height,{x:cardCanvas.width*.5,y:cardCanvas.height*.8},15);}
-    for(const c of this.components){this.root(origin,c.contact,.015,c.arrival,2.2);if(c.text)this.lettering(c);else this.outline(c);}
-    const spokes=w<700?18:32;
-    for(let i=0;i<spokes;i++){const a=i/spokes*Math.PI*2,length=this.reach*(.8+this.random()*.55);this.root(origin,{x:this.x+Math.cos(a)*length,y:this.y+Math.sin(a)*length},.025,.69+this.random()*.2,1.1+this.random()*1.7);}
-    this.paths=this.paths.slice(0,w<700?540:1100);
+    const budget=w<700?650:1500,perComponent=Math.max(24,Math.floor(budget/Math.max(1,this.components.length)));
+    for(const c of this.components){
+      const start=this.paths.length;this.root(origin,c.contact,.015,c.arrival,2.2);
+      if(c.text&&c.glyphs)this.lettering(c);else if(!c.text)this.outline(c);
+      else this.root(c.contact,{x:c.x+c.w*.5,y:c.y+c.h*.5},c.arrival,c.arrival+.2,.7);
+      const group=this.paths.splice(start);if(group.length<=perComponent)this.paths.push(...group);else for(let i=0;i<perComponent;i++)this.paths.push(group[Math.floor(i*group.length/perComponent)]);
+    }
     this.active=true;this.paint(0,true);
   }
   material(context,mask) {
