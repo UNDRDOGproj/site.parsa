@@ -89,7 +89,7 @@ window.VoidShooter=class VoidShooter {
     const box=document.createElement('div');box.className='arcade-panel';const title=document.createElement('h3');title.textContent=this.tr('Choose your graft','ارتقای سفینه');box.appendChild(title);
     const note=document.createElement('p');note.textContent=this.tr('Choose a graft or continue free. Prices reduce your final score and can take it below zero.','یک ارتقا بگیر یا رایگان ادامه بده. هزینه از امتیاز نهایی کم می‌شود و می‌تواند آن را منفی کند.');box.appendChild(note);
     const choose=offer=>{if(this.mode!=='shop'||!this.run.buy(offer))return;panel.remove();this.playControls(false);this.mode='playing';this.last=0;this.canvas.focus({preventScroll:true});this.tick(performance.now());};
-    for(const offer of this.run.offers()){const button=document.createElement('button');button.className='glass button on-dark';const name=document.createElement('strong');name.textContent=this.fa?offer.fa:offer.name;const detail=document.createElement('span');detail.textContent=this.fa?offer.detail:offer.description;const price=document.createElement('small');price.textContent=this.tr('Cost ','هزینه ')+this.n(offer.price)+this.tr(' · score after: ',' · امتیاز بعد: ')+this.n(this.run.score-offer.price);button.append(name,detail,price);button.addEventListener('click',()=>choose(offer));box.appendChild(button);}
+    for(const offer of this.run.offers()){const button=document.createElement('button');button.className='glass button on-dark';const name=document.createElement('strong');const roman=n=>['','I','II','III','IV','V','VI','VII','VIII','IX','X'][n]||String(n);name.textContent=(this.fa?offer.fa:offer.name)+' '+roman(offer.rank);button.dataset.graft=offer.id;const preview=document.createElement('span');preview.className='graft-preview graft-'+offer.id;preview.setAttribute('aria-hidden','true');preview.textContent=({piercing:'┃ ┃ ┃',homing:'↗ ↑ ↖',blast:'✺',ricochet:'↱ ↗',critical:'✦',frost:'❄',drone:'◈ ◇ ◈',leech:'⌁ ♥ ⌁',rapid:'╎╎╎',power:'◆',spread:'↖ ↑ ↗',speed:'≫',repair:'✚',hull:'⬡',shield:'◎',bounty:'✧ + ✧'})[offer.id];button.appendChild(preview);const detail=document.createElement('span');detail.textContent=this.fa?offer.detail:offer.description;const price=document.createElement('small');price.textContent=this.tr('Cost ','هزینه ')+this.n(offer.price)+this.tr(' · score after: ',' · امتیاز بعد: ')+this.n(this.run.score-offer.price);button.append(name,detail,price);button.addEventListener('click',()=>choose(offer));box.appendChild(button);}
     const skip=document.createElement('button');skip.className='arcade-retry';skip.textContent=this.tr('Keep score · continue','حفظ امتیاز · ادامه');skip.addEventListener('click',()=>choose(null));box.appendChild(skip);panel.appendChild(box);this.world.appendChild(panel);box.querySelector('button').focus();
   }
   finish() {
@@ -119,26 +119,27 @@ window.VoidShooter=class VoidShooter {
     c.strokeStyle='#d7b6ef22';c.lineWidth=1/s;c.strokeRect(0,this.top-18,480,this.bottom-this.top+63);
     for(const beam of r.beams){c.fillStyle=beam.age<1?'#e82d4425':'#e82d44cc';c.fillRect(beam.x-beam.width/2,this.top,beam.width,this.bottom-this.top+30);c.strokeStyle='#ff5a71';c.setLineDash(beam.age<1?[8,8]:[]);c.strokeRect(beam.x-beam.width/2,this.top,beam.width,this.bottom-this.top+30);c.setLineDash([]);}
     const boss=r.enemies.find(e=>e.boss);if(boss){c.fillStyle='#280b16';c.fillRect(40,this.top-20,400,5);c.fillStyle='#b92640';c.fillRect(40,this.top-20,400*boss.hp/boss.maxHp,5);c.textAlign='center';c.font='12px sans-serif';c.fillStyle='#e99aa6';c.fillText(this.tr(['The Rift · lane rupture','The Choir · spiral shield','The Reaper · blood charge'][boss.ability],['شکاف · گسست مسیر','هم‌سرایان · سپر مارپیچ','دروگر · یورش خون'][boss.ability]),240,this.top-32);if(boss.warning){c.fillStyle='#dc24452a';c.fillRect(boss.warningX-35,this.top,70,this.bottom-this.top);}}
-    for(const b of r.bullets){c.fillStyle=r.boost>0?'#ff8a9e':'#b12b40';c.fillRect(b.x-1.5,b.y-9,3,15);}
+    for(const b of r.bullets){c.shadowColor=r.upgrades.homing?'#ff8b96':'#d52646';c.shadowBlur=r.upgrades.power?8:0;c.fillStyle=r.boost>0?'#ff8a9e':'#b12b40';c.fillRect(b.x-1.5-r.upgrades.power*.3,b.y-9,3+r.upgrades.power*.6,r.upgrades.piercing?25+r.upgrades.piercing*4:15);c.shadowBlur=0;}
     for(const b of r.hostile){c.fillStyle='#ff617c';c.beginPath();c.arc(b.x,b.y,3.5,0,Math.PI*2);c.fill();}
     for(const e of r.enemies){
       if(!e.visible)continue;
-      c.save();c.translate(e.x,e.y);if(e.dive)c.rotate(Math.sin(e.t*5)*.35);
+      c.save();c.translate(e.x,e.y);if(e.slow>0){c.strokeStyle='#ac85ba';c.beginPath();c.arc(0,0,e.boss?52:24,0,Math.PI*2);c.stroke();}if(e.dive)c.rotate(Math.sin(e.t*5)*.35);
       if(e.boss)c.scale(2.4,2.1);if(e.flash)c.globalAlpha=.5;if(e.shielded){c.strokeStyle='#ff385a';c.beginPath();c.ellipse(0,0,29,25,0,0,Math.PI*2);c.stroke();}
       c.strokeStyle=e.kind===1?'#cc314d':e.kind===2?'#9c192f':'#ed6575';c.fillStyle=e.kind===1?'#45254e':'#4b2034';c.lineWidth=1.5;
       c.beginPath();c.moveTo(-20,-9);c.lineTo(-12,9);c.lineTo(-5,4);c.lineTo(0,12);c.lineTo(5,4);c.lineTo(12,9);c.lineTo(20,-9);c.lineTo(7,-2);c.lineTo(0,-11);c.lineTo(-7,-2);c.closePath();c.fill();c.stroke();
       c.fillStyle='#fff3e6';c.fillRect(-7,-1,3,3);c.fillRect(4,-1,3,3);c.restore();
     }
-    for(const f of r.effects){c.globalAlpha=Math.min(1,f.life*2);c.fillStyle=f.color;c.fillRect(f.x-1,f.y-1,2,2);}c.globalAlpha=1;
+    for(const f of r.effects){c.globalAlpha=Math.min(1,f.life*2);c.fillStyle=f.color;if(f.ring){c.strokeStyle=f.color;c.lineWidth=2;c.beginPath();c.arc(f.x,f.y,f.ring*(1-f.life/.4),0,Math.PI*2);c.stroke();}else c.fillRect(f.x-1,f.y-1,2,2);}c.globalAlpha=1;
     const p=r.player;
     if(!r.over){
-      c.save();c.translate(p.x,p.y);
+      for(let i=0;i<r.upgrades.drone;i++){const x=p.x+Math.cos(r.time*2+i*2.1)*46,y=p.y-20+Math.sin(r.time*2+i*2.1)*12;c.strokeStyle='#ea667d';c.fillStyle='#65152c';c.beginPath();c.moveTo(x,y-8);c.lineTo(x+7,y);c.lineTo(x,y+8);c.lineTo(x-7,y);c.closePath();c.fill();c.stroke();}
+      c.save();c.translate(p.x,p.y);if(r.upgrades.speed){c.strokeStyle='#b8325044';for(let i=0;i<r.upgrades.speed;i++){c.beginPath();c.moveTo(-26-i*5,10);c.lineTo(-26-i*5,35);c.moveTo(26+i*5,10);c.lineTo(26+i*5,35);c.stroke();}}if(p.maxHp>3){c.strokeStyle='#e07c8c';for(let i=0;i<p.maxHp-3;i++)c.strokeRect(-12+i*9,13,6,6);}
       for(const side of [-1,1]){c.save();c.translate(side*15,14);const flame=c.createLinearGradient(0,0,0,35);flame.addColorStop(0,'#ffb1b8');flame.addColorStop(.3,'#c32240');flame.addColorStop(1,'#850b2800');c.fillStyle=flame;c.beginPath();c.moveTo(-5,0);c.lineTo(0,27+Math.sin(r.time*35)*8);c.lineTo(5,0);c.fill();c.restore();}
       c.shadowColor='#9f142e';c.shadowBlur=14;const armor=c.createLinearGradient(-30,-25,30,25);armor.addColorStop(0,'#b52e48');armor.addColorStop(.45,'#230610');armor.addColorStop(1,'#6e1228');c.fillStyle=armor;c.strokeStyle='#df5268';c.lineWidth=1.3;
       c.beginPath();c.moveTo(0,-31);c.bezierCurveTo(8,-13,15,-9,30,-25);c.lineTo(36,19);c.lineTo(22,11);c.lineTo(13,22);c.lineTo(0,14);c.lineTo(-13,22);c.lineTo(-22,11);c.lineTo(-36,19);c.lineTo(-30,-25);c.bezierCurveTo(-15,-9,-8,-13,0,-31);c.closePath();c.fill();c.stroke();c.shadowBlur=0;
       c.strokeStyle='#f07486';for(const side of [-1,1]){c.beginPath();c.moveTo(side*29,-15);c.lineTo(side*24,5);c.lineTo(side*15,12);c.stroke();}
       if(this.ship.complete&&this.ship.naturalWidth){if(!this.redSkull){this.redSkull=document.createElement('canvas');this.redSkull.width=128;this.redSkull.height=128;const ink=this.redSkull.getContext('2d');ink.drawImage(this.ship,0,0,128,128);ink.globalCompositeOperation='source-in';ink.fillStyle='#d34158';ink.fillRect(0,0,128,128);}c.drawImage(this.redSkull,-15,-16,30,30);}
-      if(p.shield>0){c.strokeStyle=`rgba(221,190,255,${.3+Math.sin(r.time*12)*.2})`;c.beginPath();c.ellipse(0,0,35,32,0,0,Math.PI*2);c.stroke();}c.restore();
+      if(p.shield>0){c.strokeStyle=`rgba(243,83,115,${.3+Math.sin(r.time*12)*.2})`;c.beginPath();c.ellipse(0,0,35,32,0,0,Math.PI*2);c.stroke();}c.restore();
     }
     if(r.intermission>0){c.textAlign='center';c.fillStyle='#f4f1eb';c.font='600 22px Switzer, sans-serif';c.fillText(this.tr(`WAVE ${r.wave}`,`موج ${this.n(r.wave)}`),240,(this.top+this.bottom)/2);}
     c.restore();

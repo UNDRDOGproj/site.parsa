@@ -4,7 +4,7 @@ class VoidRun {
   constructor({height=850,top=120,bottom=760,random=Math.random}={}){
     Object.assign(this,{height,top,bottom,random});this.player={x:240,target:240,y:bottom,hp:3,maxHp:3,shield:2};
     this.score=0;this.wave=0;this.time=0;this.kills=0;this.boost=0;this.over=false;this.shop=false;this.events=[];this.effects=[];
-    this.upgrades={rapid:0,power:0,speed:0,spread:0,bounty:0};this.nextWave();
+    this.upgrades={rapid:0,power:0,speed:0,spread:0,bounty:0,piercing:0,homing:0,blast:0,ricochet:0,critical:0,frost:0,drone:0,leech:0};this.nextWave();
   }
   nextWave(){
     this.shop=false;this.currentOffers=null;this.wave++;this.waveTime=0;this.intermission=1.2;this.fire=.15;this.bullets=[];this.hostile=[];this.beams=[];this.enemies=[];this.player.shield=Math.max(2,this.player.shield);
@@ -16,6 +16,14 @@ class VoidRun {
   offers(){
     if(this.currentOffers)return this.currentOffers;
     const pool=[
+      {id:'piercing',name:'Piercing',fa:'نفوذ',description:'Pass through one more enemy per rank. Long crimson lances.',detail:'هر رتبه: عبور از یک دشمن بیشتر؛ نیزه‌های سرخ.',base:700,max:5},
+      {id:'homing',name:'Bloodhound',fa:'ردیاب خون',description:'Shots curve toward targets; stronger tracking per rank.',detail:'شلیک‌ها به سوی هدف می‌چرخند؛ هر رتبه قوی‌تر.',base:850,max:4},
+      {id:'blast',name:'Rupture',fa:'انفجار',description:'Impacts damage nearby enemies; radius grows per rank.',detail:'ضربه به دشمنان نزدیک هم آسیب می‌زند؛ شعاع بیشتر در هر رتبه.',base:900,max:4},
+      {id:'ricochet',name:'Ricochet',fa:'کمانه',description:'Bounce toward another target once per rank.',detail:'هر رتبه: یک کمانه به سوی هدف دیگر.',base:800,max:4},
+      {id:'critical',name:'Deathmark',fa:'نشان مرگ',description:'+10% chance per rank for triple damage. White-hot impacts.',detail:'هر رتبه: ۱۰٪ شانس ضربهٔ سه‌برابر با درخشش سفید.',base:650,max:5},
+      {id:'frost',name:'Stasis venom',fa:'زهر سکون',description:'Hits slow enemies; duration grows per rank.',detail:'ضربه دشمن را کند می‌کند؛ هر رتبه مدت بیشتر.',base:600,max:4},
+      {id:'drone',name:'Familiar',fa:'همزاد',description:'Add an orbiting skull turret with independent fire.',detail:'یک برجک جمجمهٔ چرخان با شلیک مستقل اضافه می‌کند.',base:1200,max:3},
+      {id:'leech',name:'Blood siphon',fa:'مکندهٔ خون',description:'Heal after kills: 18 / rank kills per life.',detail:'با شکار جان بگیر: هر ۱۸ تقسیم بر رتبه شکار.',base:1000,max:4},
       {id:'rapid',name:'Sanguine accelerator',fa:'شتاب‌دهندهٔ خونین',description:'Fire 20% faster per graft.',detail:'هر ارتقا: ۲۰٪ شلیک سریع‌تر.',base:350,max:5},
       {id:'power',name:'Bonebreaker rounds',fa:'گلوله‌های استخوان‌شکن',description:'+1 damage per shot.',detail:'یک واحد قدرت بیشتر برای هر شلیک.',base:550,max:5},
       {id:'spread',name:'Splitfang array',fa:'آرایهٔ دوشاخه',description:'Add two angled weapons.',detail:'دو سلاح زاویه‌دار اضافه می‌کند.',base:800,max:2},
@@ -30,14 +38,17 @@ class VoidRun {
   buy(offer){
     if(!this.shop)return false;
     if(offer){const selected=this.offers().find(o=>o.id===offer.id&&o.price===offer.price);if(!selected)return false;this.score-=selected.price;
+      if(['repair','hull','shield'].includes(selected.id))this.upgrades[selected.id]=(this.upgrades[selected.id]||0)+1;
       if(selected.id==='repair')this.player.hp=Math.min(this.player.maxHp,this.player.hp+1);
       else if(selected.id==='hull'){this.player.maxHp++;this.player.hp++;}
-      else if(selected.id==='shield')this.player.shield=10;
-      else this.upgrades[selected.id]++;
+      else if(selected.id==='shield')this.player.shield=10+2*(this.upgrades.shield-1);
+      else this.upgrades[selected.id]++;this.burst(this.player.x,this.player.y,'#ff8297',35);
     }
     this.nextWave();return true;
   }
   burst(x,y,color='#b52d42',count=15){for(let i=0;i<count;i++){const a=this.random()*Math.PI*2,v=35+this.random()*150;this.effects.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.45+this.random()*.4,color});}}
+  strike(e,damage){if(e.hp<=0||e.shielded)return;e.hp-=damage;e.flash=.1;if(e.hp>0)return;
+    this.score+=Math.round((e.boss?1500+this.cycle*250:e.dive?150:100)*(1+this.upgrades.bounty*.1));this.kills++;this.burst(e.x,e.y,e.boss?'#cf394d':'#921d34',e.boss?40:14);if(this.upgrades.bounty)this.burst(e.x,e.y,'#e7aa7b',6);this.events.push({type:'kill',score:this.score});if(this.kills%10===0){this.boost=5;this.events.push({type:'boost'});}if(this.upgrades.leech&&this.kills%Math.max(3,Math.floor(18/this.upgrades.leech))===0){this.player.hp=Math.min(this.player.maxHp,this.player.hp+1);this.burst(this.player.x,this.player.y,'#ffb3c4',22);}}
   hit(){if(this.player.shield>0||this.over)return;this.player.hp--;this.player.shield=2.2;this.hostile=[];this.burst(this.player.x,this.player.y,'#bb3145',25);this.events.push({type:'hit',value:this.player.hp});if(this.player.hp<=0){this.over=true;this.events.push({type:'over',score:this.score});}}
   bossAttack(e,dt){
     e.phase+=dt;e.attackTimer-=dt;e.shielded=e.ability===1&&e.phase%7<2;
@@ -54,14 +65,15 @@ class VoidRun {
     const p=this.player;if(input)p.target+=input*(310+this.upgrades.speed*40)*dt;p.target=Math.max(24,Math.min(456,p.target));p.x+=(p.target-p.x)*(1-Math.exp(-(18+this.upgrades.speed*3)*dt));p.shield=Math.max(0,p.shield-dt);
     this.boost=Math.max(0,this.boost-dt);this.fire-=dt;
     if(this.fire<=0){this.fire=(this.boost>0?.13:.24)/(1+this.upgrades.rapid*.2);const guns=1+this.upgrades.spread*2;for(let i=0;i<guns;i++){const offset=i-(guns-1)/2;this.bullets.push({x:p.x+offset*7,y:p.y-24,vy:-650,vx:offset*65});}if(this.boost>0)this.bullets.push({x:p.x-12,y:p.y-22,vx:0,vy:-650},{x:p.x+12,y:p.y-22,vx:0,vy:-650});}
-    for(const b of this.bullets){b.x+=(b.vx||0)*dt;b.y+=b.vy*dt;}
+    if(this.upgrades.drone&&this.time>=(this.droneFire||0)){this.droneFire=this.time+.55;for(let i=0;i<this.upgrades.drone;i++)this.bullets.push({x:p.x+Math.cos(this.time*2+i*2.1)*46,y:p.y-20+Math.sin(this.time*2+i*2.1)*12,vx:0,vy:-650,drone:true});}
+    for(const b of this.bullets){if(this.upgrades.homing){const target=this.enemies.filter(e=>e.visible&&e.hp>0&&e.y<b.y&&!b.hits?.includes(e)).sort((a,z)=>Math.hypot(a.x-b.x,a.y-b.y)-Math.hypot(z.x-b.x,z.y-b.y))[0];if(target)b.vx+=(Math.max(-330,Math.min(330,(target.x-b.x)*5))-b.vx)*Math.min(1,dt*this.upgrades.homing*2);}b.x+=(b.vx||0)*dt;b.y+=b.vy*dt;}
     for(const b of this.hostile){b.x+=b.vx*dt;b.y+=b.vy*dt;}
     for(const beam of this.beams){beam.age+=dt;if(beam.age>1&&beam.age<1.6&&Math.abs(p.x-beam.x)<beam.width/2+12)this.hit();}this.beams=this.beams.filter(b=>b.age<1.7);
     for(const f of this.effects){f.x+=f.vx*dt;f.y+=f.vy*dt;f.life-=dt;}this.effects=this.effects.filter(f=>f.life>0).slice(-180);
     for(const e of this.enemies){
-      if(e.boss)this.bossAttack(e,dt);
+      e.slow=Math.max(0,(e.slow||0)-dt);if(e.boss)this.bossAttack(e,e.slow>0?dt*.65:dt);
       else{
-        const age=this.waveTime-e.entry;e.visible=age>=0;if(!e.visible)continue;
+        if(e.slow>0)e.entry+=dt*.4;const age=this.waveTime-e.entry;e.visible=age>=0;if(!e.visible)continue;
         if(age<.7){const t=age/.7;e.x=(e.side<0?-50:530)+(e.homeX-(e.side<0?-50:530))*(1-Math.pow(1-t,3));e.y=this.top-35+(e.homeY-this.top+35)*t;e.dive=false;}
         else if(age<1.3){e.x=e.homeX+Math.sin(age*3)*6;e.y=e.homeY;e.dive=false;}
         else{const t=(age-1.3)*(.88+Math.min(this.cycle,12)*.075);if(!e.dive){e.aim=p.x;e.fromX=e.x;}e.dive=true;e.t=t;e.x=e.fromX+(e.aim-e.fromX)*Math.min(1,t)+Math.sin(t*(e.kind===1?9:5.5))*(e.kind===2?95:50);e.y=e.homeY+t*(this.bottom-this.top)*.7;
@@ -70,13 +82,19 @@ class VoidRun {
         }
       }
       for(const b of this.bullets){if(!b.dead&&Math.abs(b.x-e.x)<(e.boss?42:19)&&Math.abs(b.y-e.y)<(e.boss?30:16)){
-        b.dead=true;if(e.shielded)continue;e.hp-=1+this.upgrades.power;e.flash=.1;
-        if(e.hp<=0){this.score+=Math.round((e.boss?1500+this.cycle*250:e.dive?150:100)*(1+this.upgrades.bounty*.1));this.kills++;this.burst(e.x,e.y,e.boss?'#cf394d':'#921d34',e.boss?40:14);this.events.push({type:'kill',score:this.score});if(this.kills%10===0){this.boost=5;this.events.push({type:'boost'});}break;}
+        if(b.hits?.includes(e))continue;b.hits??=[];b.hits.push(e);if(e.shielded){b.dead=true;continue;}
+        const critical=this.random()<this.upgrades.critical*.1,damage=(1+this.upgrades.power)*(critical?3:1);this.strike(e,damage);if(critical)this.burst(e.x,e.y,'#fff0ed',12);
+        if(this.upgrades.frost){e.slow=.5+this.upgrades.frost*.65;this.burst(e.x,e.y,'#9b789f',4);}
+        if(this.upgrades.blast){const radius=30+this.upgrades.blast*15;this.effects.push({x:e.x,y:e.y,vx:0,vy:0,life:.35,color:'#f34361',ring:radius});for(const other of this.enemies)if(other!==e&&other.visible&&Math.hypot(other.x-e.x,other.y-e.y)<radius)this.strike(other,damage*.6);}
+        const target=this.enemies.filter(other=>other.visible&&other.hp>0&&!b.hits.includes(other)).sort((a,z)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(z.x-e.x,z.y-e.y))[0];
+        if((b.bounces||0)<this.upgrades.ricochet&&target){b.bounces=(b.bounces||0)+1;const a=Math.atan2(target.y-b.y,target.x-b.x);b.vx=Math.cos(a)*650;b.vy=Math.sin(a)*650;this.effects.push({x:e.x,y:e.y,vx:0,vy:0,life:.2,color:'#ffb2b9',ring:12});}
+        else b.dead=b.hits.length>this.upgrades.piercing;
+        if(e.hp<=0)break;
       }}
       e.flash=Math.max(0,(e.flash||0)-dt);if(e.hp>0&&Math.abs(e.x-p.x)<(e.boss?45:26)&&Math.abs(e.y-p.y)<(e.boss?34:25))this.hit();
     }
     for(const b of this.hostile)if(Math.hypot(b.x-p.x,b.y-p.y)<17){b.dead=true;this.hit();}
-    this.enemies=this.enemies.filter(e=>e.hp>0);this.bullets=this.bullets.filter(b=>!b.dead&&b.y>this.top-30&&b.x>-20&&b.x<500);this.hostile=this.hostile.filter(b=>!b.dead&&b.y<this.height+30&&b.y>this.top-60&&b.x>-30&&b.x<510);
+    this.enemies=this.enemies.filter(e=>e.hp>0);this.bullets=this.bullets.filter(b=>!b.dead&&b.y>this.top-30&&b.y<this.height+30&&b.x>-20&&b.x<500);this.hostile=this.hostile.filter(b=>!b.dead&&b.y<this.height+30&&b.y>this.top-60&&b.x>-30&&b.x<510);
     if(!this.enemies.length&&!this.over){this.hostile=[];this.bullets=[];this.beams=[];this.shop=true;this.events.push({type:'shop'});}
   }
 }
@@ -172,7 +190,7 @@ window.VoidShooter=class VoidShooter {
     const box=document.createElement('div');box.className='arcade-panel';const title=document.createElement('h3');title.textContent=this.tr('Choose your graft','ارتقای سفینه');box.appendChild(title);
     const note=document.createElement('p');note.textContent=this.tr('Choose a graft or continue free. Prices reduce your final score and can take it below zero.','یک ارتقا بگیر یا رایگان ادامه بده. هزینه از امتیاز نهایی کم می‌شود و می‌تواند آن را منفی کند.');box.appendChild(note);
     const choose=offer=>{if(this.mode!=='shop'||!this.run.buy(offer))return;panel.remove();this.playControls(false);this.mode='playing';this.last=0;this.canvas.focus({preventScroll:true});this.tick(performance.now());};
-    for(const offer of this.run.offers()){const button=document.createElement('button');button.className='glass button on-dark';const name=document.createElement('strong');name.textContent=this.fa?offer.fa:offer.name;const detail=document.createElement('span');detail.textContent=this.fa?offer.detail:offer.description;const price=document.createElement('small');price.textContent=this.tr('Cost ','هزینه ')+this.n(offer.price)+this.tr(' · score after: ',' · امتیاز بعد: ')+this.n(this.run.score-offer.price);button.append(name,detail,price);button.addEventListener('click',()=>choose(offer));box.appendChild(button);}
+    for(const offer of this.run.offers()){const button=document.createElement('button');button.className='glass button on-dark';const name=document.createElement('strong');const roman=n=>['','I','II','III','IV','V','VI','VII','VIII','IX','X'][n]||String(n);name.textContent=(this.fa?offer.fa:offer.name)+' '+roman(offer.rank);button.dataset.graft=offer.id;const preview=document.createElement('span');preview.className='graft-preview graft-'+offer.id;preview.setAttribute('aria-hidden','true');preview.textContent=({piercing:'┃ ┃ ┃',homing:'↗ ↑ ↖',blast:'✺',ricochet:'↱ ↗',critical:'✦',frost:'❄',drone:'◈ ◇ ◈',leech:'⌁ ♥ ⌁',rapid:'╎╎╎',power:'◆',spread:'↖ ↑ ↗',speed:'≫',repair:'✚',hull:'⬡',shield:'◎',bounty:'✧ + ✧'})[offer.id];button.appendChild(preview);const detail=document.createElement('span');detail.textContent=this.fa?offer.detail:offer.description;const price=document.createElement('small');price.textContent=this.tr('Cost ','هزینه ')+this.n(offer.price)+this.tr(' · score after: ',' · امتیاز بعد: ')+this.n(this.run.score-offer.price);button.append(name,detail,price);button.addEventListener('click',()=>choose(offer));box.appendChild(button);}
     const skip=document.createElement('button');skip.className='arcade-retry';skip.textContent=this.tr('Keep score · continue','حفظ امتیاز · ادامه');skip.addEventListener('click',()=>choose(null));box.appendChild(skip);panel.appendChild(box);this.world.appendChild(panel);box.querySelector('button').focus();
   }
   finish() {
@@ -202,26 +220,27 @@ window.VoidShooter=class VoidShooter {
     c.strokeStyle='#d7b6ef22';c.lineWidth=1/s;c.strokeRect(0,this.top-18,480,this.bottom-this.top+63);
     for(const beam of r.beams){c.fillStyle=beam.age<1?'#e82d4425':'#e82d44cc';c.fillRect(beam.x-beam.width/2,this.top,beam.width,this.bottom-this.top+30);c.strokeStyle='#ff5a71';c.setLineDash(beam.age<1?[8,8]:[]);c.strokeRect(beam.x-beam.width/2,this.top,beam.width,this.bottom-this.top+30);c.setLineDash([]);}
     const boss=r.enemies.find(e=>e.boss);if(boss){c.fillStyle='#280b16';c.fillRect(40,this.top-20,400,5);c.fillStyle='#b92640';c.fillRect(40,this.top-20,400*boss.hp/boss.maxHp,5);c.textAlign='center';c.font='12px sans-serif';c.fillStyle='#e99aa6';c.fillText(this.tr(['The Rift · lane rupture','The Choir · spiral shield','The Reaper · blood charge'][boss.ability],['شکاف · گسست مسیر','هم‌سرایان · سپر مارپیچ','دروگر · یورش خون'][boss.ability]),240,this.top-32);if(boss.warning){c.fillStyle='#dc24452a';c.fillRect(boss.warningX-35,this.top,70,this.bottom-this.top);}}
-    for(const b of r.bullets){c.fillStyle=r.boost>0?'#ff8a9e':'#b12b40';c.fillRect(b.x-1.5,b.y-9,3,15);}
+    for(const b of r.bullets){c.shadowColor=r.upgrades.homing?'#ff8b96':'#d52646';c.shadowBlur=r.upgrades.power?8:0;c.fillStyle=r.boost>0?'#ff8a9e':'#b12b40';c.fillRect(b.x-1.5-r.upgrades.power*.3,b.y-9,3+r.upgrades.power*.6,r.upgrades.piercing?25+r.upgrades.piercing*4:15);c.shadowBlur=0;}
     for(const b of r.hostile){c.fillStyle='#ff617c';c.beginPath();c.arc(b.x,b.y,3.5,0,Math.PI*2);c.fill();}
     for(const e of r.enemies){
       if(!e.visible)continue;
-      c.save();c.translate(e.x,e.y);if(e.dive)c.rotate(Math.sin(e.t*5)*.35);
+      c.save();c.translate(e.x,e.y);if(e.slow>0){c.strokeStyle='#ac85ba';c.beginPath();c.arc(0,0,e.boss?52:24,0,Math.PI*2);c.stroke();}if(e.dive)c.rotate(Math.sin(e.t*5)*.35);
       if(e.boss)c.scale(2.4,2.1);if(e.flash)c.globalAlpha=.5;if(e.shielded){c.strokeStyle='#ff385a';c.beginPath();c.ellipse(0,0,29,25,0,0,Math.PI*2);c.stroke();}
       c.strokeStyle=e.kind===1?'#cc314d':e.kind===2?'#9c192f':'#ed6575';c.fillStyle=e.kind===1?'#45254e':'#4b2034';c.lineWidth=1.5;
       c.beginPath();c.moveTo(-20,-9);c.lineTo(-12,9);c.lineTo(-5,4);c.lineTo(0,12);c.lineTo(5,4);c.lineTo(12,9);c.lineTo(20,-9);c.lineTo(7,-2);c.lineTo(0,-11);c.lineTo(-7,-2);c.closePath();c.fill();c.stroke();
       c.fillStyle='#fff3e6';c.fillRect(-7,-1,3,3);c.fillRect(4,-1,3,3);c.restore();
     }
-    for(const f of r.effects){c.globalAlpha=Math.min(1,f.life*2);c.fillStyle=f.color;c.fillRect(f.x-1,f.y-1,2,2);}c.globalAlpha=1;
+    for(const f of r.effects){c.globalAlpha=Math.min(1,f.life*2);c.fillStyle=f.color;if(f.ring){c.strokeStyle=f.color;c.lineWidth=2;c.beginPath();c.arc(f.x,f.y,f.ring*(1-f.life/.4),0,Math.PI*2);c.stroke();}else c.fillRect(f.x-1,f.y-1,2,2);}c.globalAlpha=1;
     const p=r.player;
     if(!r.over){
-      c.save();c.translate(p.x,p.y);
+      for(let i=0;i<r.upgrades.drone;i++){const x=p.x+Math.cos(r.time*2+i*2.1)*46,y=p.y-20+Math.sin(r.time*2+i*2.1)*12;c.strokeStyle='#ea667d';c.fillStyle='#65152c';c.beginPath();c.moveTo(x,y-8);c.lineTo(x+7,y);c.lineTo(x,y+8);c.lineTo(x-7,y);c.closePath();c.fill();c.stroke();}
+      c.save();c.translate(p.x,p.y);if(r.upgrades.speed){c.strokeStyle='#b8325044';for(let i=0;i<r.upgrades.speed;i++){c.beginPath();c.moveTo(-26-i*5,10);c.lineTo(-26-i*5,35);c.moveTo(26+i*5,10);c.lineTo(26+i*5,35);c.stroke();}}if(p.maxHp>3){c.strokeStyle='#e07c8c';for(let i=0;i<p.maxHp-3;i++)c.strokeRect(-12+i*9,13,6,6);}
       for(const side of [-1,1]){c.save();c.translate(side*15,14);const flame=c.createLinearGradient(0,0,0,35);flame.addColorStop(0,'#ffb1b8');flame.addColorStop(.3,'#c32240');flame.addColorStop(1,'#850b2800');c.fillStyle=flame;c.beginPath();c.moveTo(-5,0);c.lineTo(0,27+Math.sin(r.time*35)*8);c.lineTo(5,0);c.fill();c.restore();}
       c.shadowColor='#9f142e';c.shadowBlur=14;const armor=c.createLinearGradient(-30,-25,30,25);armor.addColorStop(0,'#b52e48');armor.addColorStop(.45,'#230610');armor.addColorStop(1,'#6e1228');c.fillStyle=armor;c.strokeStyle='#df5268';c.lineWidth=1.3;
       c.beginPath();c.moveTo(0,-31);c.bezierCurveTo(8,-13,15,-9,30,-25);c.lineTo(36,19);c.lineTo(22,11);c.lineTo(13,22);c.lineTo(0,14);c.lineTo(-13,22);c.lineTo(-22,11);c.lineTo(-36,19);c.lineTo(-30,-25);c.bezierCurveTo(-15,-9,-8,-13,0,-31);c.closePath();c.fill();c.stroke();c.shadowBlur=0;
       c.strokeStyle='#f07486';for(const side of [-1,1]){c.beginPath();c.moveTo(side*29,-15);c.lineTo(side*24,5);c.lineTo(side*15,12);c.stroke();}
       if(this.ship.complete&&this.ship.naturalWidth){if(!this.redSkull){this.redSkull=document.createElement('canvas');this.redSkull.width=128;this.redSkull.height=128;const ink=this.redSkull.getContext('2d');ink.drawImage(this.ship,0,0,128,128);ink.globalCompositeOperation='source-in';ink.fillStyle='#d34158';ink.fillRect(0,0,128,128);}c.drawImage(this.redSkull,-15,-16,30,30);}
-      if(p.shield>0){c.strokeStyle=`rgba(221,190,255,${.3+Math.sin(r.time*12)*.2})`;c.beginPath();c.ellipse(0,0,35,32,0,0,Math.PI*2);c.stroke();}c.restore();
+      if(p.shield>0){c.strokeStyle=`rgba(243,83,115,${.3+Math.sin(r.time*12)*.2})`;c.beginPath();c.ellipse(0,0,35,32,0,0,Math.PI*2);c.stroke();}c.restore();
     }
     if(r.intermission>0){c.textAlign='center';c.fillStyle='#f4f1eb';c.font='600 22px Switzer, sans-serif';c.fillText(this.tr(`WAVE ${r.wave}`,`موج ${this.n(r.wave)}`),240,(this.top+this.bottom)/2);}
     c.restore();

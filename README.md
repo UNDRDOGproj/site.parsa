@@ -67,3 +67,5 @@ The element-destruction stage runs first: connected roots trace glyph contours, 
 
 The secret shooter uses repeating three-assault / one-boss cycles. Enemies queue, stage briefly and dive. Each cleared stage offers two random grafts with prices deducted from the final score (including below zero), or free continuation. Three boss powers rotate: lane rupture, shielded spirals and telegraphed charges.
 Boss health starts at 3,500 (50× the former first boss), then multiplies by 1.65 each cycle. Minion durability, entry cadence, dive speed, shot rate and projectile speed all escalate.
+
+Sixteen graft types now include ranked piercing, homing, explosions, ricochet, critical hits, stasis, orbiting turrets and life siphoning. Repeat purchases display Roman ranks and strengthen the corresponding effect; weapon effects are drawn procedurally. Mechanical inspiration: https://brotato.wiki.spellsandguns.com/Piercing and https://brotato.wiki.spellsandguns.com/Bounce .
